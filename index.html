@@ -1,2498 +1,769 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TuneWeaver 2.0 — Tactile Audio Sketchbook</title>
-  <!-- Tailwind CSS for responsive layout & utility spacing -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Geometric Sans & Technical Monospace Typography -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TuneWeaver</title>
+  <meta name="description" content="Hum a tune and hear it back on an instrument. TuneWeaver listens to your voice, finds the notes, and weaves them into cloth you can play, edit and save.">
+  <meta name="theme-color" content="#c9332b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c9332b'/%3E%3Cpath d='M4 11h24M4 21h24' stroke='%23120e0c' stroke-width='2'/%3E%3Cpath d='M3 16c5-11 8 11 13 0s8 11 13 0' fill='none' stroke='%23ffe9cf' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,100..900&display=swap">
   <style>
-    /* ==========================================================================
-       DESIGN TOKENS & THEME SYSTEM (PUTTY SHELL vs. TYPE-IV DARK DECK)
-       Inspired by Dieter Rams / Braun & Teenage Engineering tactile hardware
-       ========================================================================== */
-    :root {
-      --bg-shell: #CFCAC0;
-      --bg-shell-elevated: #C6C0B5;
-      --ink-primary: #121212;
-      --ink-secondary: #383530;
-      --ink-muted: #5C574F;
-      --stone-surface: #B4AFA6;
-      --stone-hover: #A6A096;
-      --vermilion: #C9332B;
-      --vermilion-hover: #B62A23;
-      --vermilion-active: #9E221C;
-      --obsidian: #121212;
-      --cream-led: #F2EFE9;
-      --rule-color: #121212;
-      --grain-opacity: 0.035;
-      --shadow-hardware: 0 2px 0 rgba(18, 18, 18, 0.16), 0 10px 24px rgba(18, 18, 18, 0.06);
-      --shadow-pill: 0 2px 0 rgba(18, 18, 18, 0.22);
-    }
+    :root { --ground: #c9332b; --text: #fff3e4; --word: #120e0c; --thread: #ffe9cf; --second: #120e0c; --accent: #ffb72e; --gut: clamp(16px, 2.6vw, 40px); --ease: cubic-bezier(.16, 1, .3, 1); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body { background: var(--ground); color: var(--text); font: 500 17px/1.3 Anybody, system-ui, sans-serif; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100vh; height: 100dvh; -webkit-user-select: none; user-select: none; }
+    p { margin: 0; } [hidden] { display: none !important; }
+    button, select, input { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    #under, #loom { position: fixed; left: 0; top: 0; width: 100%; height: 100%; } #under { z-index: 0; }
+    #loom { z-index: 2; touch-action: none; cursor: crosshair; outline-offset: -6px; } #loom.grab { cursor: grab; } #loom.size { cursor: ew-resize; }
+    body[data-state=work] #loom { pointer-events: none; }
 
-    [data-theme="dark"] {
-      --bg-shell: #171719;
-      --bg-shell-elevated: #202024;
-      --ink-primary: #F2EFE9;
-      --ink-secondary: #C5C0B7;
-      --ink-muted: #8E8980;
-      --stone-surface: #2B2B30;
-      --stone-hover: #36363C;
-      --vermilion: #D4382F;
-      --vermilion-hover: #E0433A;
-      --vermilion-active: #B52A22;
-      --obsidian: #0C0C0E;
-      --cream-led: #F2EFE9;
-      --rule-color: #3A3A40;
-      --grain-opacity: 0.045;
-      --shadow-hardware: 0 2px 0 rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.35);
-      --shadow-pill: 0 2px 0 rgba(0, 0, 0, 0.55);
-    }
+    /* the giant word between the strings */
+    #word { position: fixed; z-index: 1; margin: 0; display: flex; justify-content: space-between; align-items: center; line-height: 1; font-weight: 900; color: var(--word); pointer-events: none; white-space: nowrap; transform-origin: 50% 50%; transition: opacity .6s; }
+    #word span { display: flex; justify-content: center; transition: font-variation-settings .5s var(--ease), width .5s var(--ease); } body[data-state=rec] #word span { transition-duration: .16s; }
+    body[data-state=rec] #word, body[data-state=work] #word { opacity: .2; } body[data-state=done] #word { opacity: 0; }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    header, #dock { position: relative; z-index: 3; }
+    header { display: flex; align-items: center; gap: 20px; padding: 16px var(--gut) 10px; min-height: 68px; pointer-events: none; } header > * { pointer-events: auto; }
+    .brand { font-weight: 800; font-stretch: 125%; font-size: 20px; letter-spacing: -.02em; }
+    #status { margin-left: auto; text-align: right; font-size: 16px; } #status:empty { visibility: hidden; }
+    .line { min-height: 44px; padding: 0 18px; border-radius: 99px; box-shadow: inset 0 0 0 2px currentColor; white-space: nowrap; transition: background .25s, color .25s; }
+    .solid { min-height: 44px; padding: 0 24px; border-radius: 99px; background: var(--text); color: var(--ground); font-weight: 750; white-space: nowrap; }
+    .line:disabled { opacity: .35; cursor: default; }
+    @media (hover: hover) { .line:not(:disabled):hover { background: var(--text); color: var(--ground); } .solid:hover { background: var(--accent); color: #140f0c; } }
+    .line:active, .solid:active, #spool:active { scale: .96; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background-color: var(--bg-shell);
-      color: var(--ink-primary);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.28s ease;
-      overflow-x: hidden;
-    }
+    #dock { grid-row: 3; padding: 14px var(--gut) max(18px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 34px; pointer-events: none; } #dock > * { pointer-events: auto; }
+    body:not([data-state=idle]) [data-in=idle], body:not([data-state=rec]) [data-in=rec], body:not([data-state=done]) [data-in=done] { display: none; }
+    .lead { display: flex; align-items: center; gap: 22px; } .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    #title { font-size: clamp(22px, 2.1vw, 32px); line-height: 1.08; font-weight: 650; letter-spacing: -.02em; max-width: 19ch; text-wrap: balance; } body[data-state=done] #title { display: none; } body[data-state=done] .row { margin: 0; }
 
-    /* Subtle tactile ABS / archival paper micro-grain overlay */
-    .shell-grain {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 50;
-      opacity: var(--grain-opacity);
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-    }
+    /* the start screen: upload, instrument and record side by side, one under each letter, on every screen */
+    #trio { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+    .pad { position: absolute; left: 0; top: 0; width: var(--pad); height: var(--pad); border-radius: 50%; display: grid; place-items: center; pointer-events: auto; background: var(--ground); color: var(--text); transition: background .3s; }
+    .pad svg { width: 46%; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+    #pad-rec { background: var(--text); color: var(--ground); } #pad-inst { background-size: calc(var(--pad) * .42); box-shadow: 0 0 0 calc(var(--pad) * .045) var(--text); }
+    body[data-state=idle] #dock { display: grid; grid-template: "up inst rec" auto "sample band max" auto "about about about" auto / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); row-gap: 12px; column-gap: 2%; justify-items: center; align-items: start; text-align: center; }
+    body[data-state=idle] .lead { display: none; } .a-up { grid-area: up; } .a-inst { grid-area: inst; } .a-rec { grid-area: rec; } .a-sample { grid-area: sample; } .a-max { grid-area: max; } .a-next { grid-area: next; display: none; } body[data-state=idle] #band { grid-area: band; }
+    .a-up, .a-inst, .a-rec { width: min(100%, 250px); min-height: 52px; font-size: 20px; font-weight: 750; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; } .a-max, .a-sample { min-height: 44px; display: grid; place-items: center; } .text { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+    #tag { margin-left: auto; font-size: 16px; } body[data-state=idle] #status:not(:empty) { background: var(--text); color: var(--ground); font-weight: 650; border-radius: 22px; padding: 10px 18px; text-align: left; } #status:not(:empty) ~ #tag { display: none; } body[data-state=idle] #status:empty { display: none; }
+    #mic { max-width: 220px; }
 
-    .font-display {
-      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      letter-spacing: -0.03em;
-    }
+    /* the spool: record, stop, play and pause */
+    #spool { position: relative; width: 124px; height: 124px; flex: none; border-radius: 50%; transition: scale .4s var(--ease); } #reel { width: 100%; height: 100%; display: block; }
+    @media (hover: hover) { #spool:hover { scale: 1.05; } }
+    #spool-icon { position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; background: var(--text); border-radius: 50%; }
+    #spool-icon.stop { border-radius: 5px; width: 26px; height: 26px; } #spool-icon.play { border-radius: 0; clip-path: polygon(18% 0, 100% 50%, 18% 100%); } #spool-icon.pause { border-radius: 0; clip-path: polygon(10% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 90% 0, 90% 100%, 10% 100%); clip-path: path('M3 0h9v30H3zM18 0h9v30h-9z'); }
+    #spool-icon.wait { animation: beat .7s infinite alternate; } @keyframes beat { to { scale: .4; } }
 
-    .font-mono-tech {
-      font-family: 'JetBrains Mono', monospace;
-    }
+    .row.ab { gap: 0; box-shadow: inset 0 0 0 2px currentColor; border-radius: 99px; width: max-content; } .ab button { min-height: 44px; padding: 0 18px; border-radius: 99px; } .ab [aria-pressed=true] { background: var(--text); color: var(--ground); font-weight: 750; }
+    .tune { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+    .tension { display: flex; align-items: center; gap: 12px; } .tension input { width: clamp(120px, 12vw, 190px); }
+    input[type=range] { appearance: none; -webkit-appearance: none; height: 44px; background: none; margin: 0; cursor: grab; }
+    input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: currentColor; } input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; background: currentColor; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 34px; margin-top: -15px; border-radius: 9px; background: var(--accent); border: 3px solid var(--ground); } input[type=range]::-moz-range-thumb { width: 14px; height: 30px; border-radius: 9px; background: var(--accent); border: 3px solid var(--ground); }
+    .pick { display: flex; align-items: center; gap: 10px; } select { appearance: none; -webkit-appearance: none; background: none; border: 0; box-shadow: inset 0 0 0 2px currentColor; border-radius: 99px; min-height: 44px; padding: 0 18px; cursor: pointer; max-width: 190px; } option, optgroup { color: #111; background: #fff; }
+    .oct { display: flex; align-items: center; box-shadow: inset 0 0 0 2px currentColor; border-radius: 99px; } .oct button { width: 44px; height: 44px; font-size: 22px; font-weight: 700; } #oct { min-width: 82px; text-align: center; }
+    .save { position: relative; } #menu { position: absolute; right: 0; bottom: calc(100% + 10px); background: var(--text); color: var(--ground); border-radius: 18px; padding: 8px; display: grid; width: 270px; animation: up .35s var(--ease); } @keyframes up { from { translate: 0 14px; opacity: 0; } }
+    #menu button { text-align: left; padding: 12px 14px; border-radius: 12px; font-weight: 750; font-size: 18px; } #menu small { display: block; font-size: 15px; font-weight: 500; } @media (hover: hover) { #menu button:hover { background: var(--ground); color: var(--text); } }
 
-    /* ==========================================================================
-       TACTILE MECHANICAL BUTTON & MODULE PHYSICS
-       ========================================================================== */
-    .tactile-btn {
-      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
-                  background-color 0.18s ease,
-                  box-shadow 0.12s ease,
-                  opacity 0.18s ease;
-      box-shadow: var(--shadow-pill);
-      user-select: none;
-    }
+    /* six bolts of cloth, one for each instrument */
+    #band { display: flex; gap: 10px; align-items: center; height: 78px; }
+    .cloth { position: relative; width: 62px; height: 62px; border-radius: 10px; background-size: 32px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .14); } .cloth[aria-checked=true] { box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--text); }
+    .cloth span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-    .tactile-btn:hover {
-      transform: translateY(-1px);
-    }
+    /* the project in four taps. The four texts share one cell, so nothing shifts when they change */
+    body[data-state=idle] #about { display: grid; } #about { grid-area: about; width: 100%; justify-items: center; gap: 10px; } .steps { display: flex; border-radius: 99px; box-shadow: inset 0 0 0 2px currentColor; }
+    .steps button { min-height: 44px; padding: 0 20px; border-radius: 99px; white-space: nowrap; } .steps [aria-pressed=true] { background: var(--text); color: var(--ground); }
+    .says { display: grid; text-align: center; } .says p { grid-area: 1 / 1; visibility: hidden; opacity: 0; text-wrap: balance; } .says .on { visibility: visible; opacity: 1; transition: opacity .35s; }
 
-    .tactile-btn:active {
-      transform: translateY(1.5px) scale(0.992);
-      box-shadow: 0 0 0 rgba(18, 18, 18, 0.2);
-    }
+    #chip { position: fixed; left: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 14px; background: var(--text); color: var(--ground); border-radius: 99px; padding: 4px 4px 4px 18px; font-weight: 750; } #snip { min-height: 38px; padding: 0 16px; border-radius: 99px; background: var(--ground); color: var(--text); font-weight: 650; }
+    #drop { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--ground); font-weight: 900; font-size: 8vw; letter-spacing: -.04em; }
 
-    .tactile-module {
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                  background-color 0.2s ease,
-                  box-shadow 0.2s ease;
-      box-shadow: var(--shadow-hardware);
+    @media (max-width: 1720px) { body[data-state=done] .lead { order: 1; } body[data-state=done] #band { order: 2; } body[data-state=done] .tune { order: 3; width: 100%; justify-content: space-between; } body[data-state=done] #spool { width: 96px; height: 96px; } }
+    @media (max-width: 900px) { .pick > span, .oct .w { display: none; } #oct { min-width: 30px; } .tune { gap: 10px; } }
+    @media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px) { body[data-state=idle] #dock { grid-template: "up inst rec" auto "sample next max" auto "band band band" auto "about about about" auto / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); row-gap: 6px; } .a-next { display: grid; place-items: center; min-height: 44px; } }
+    @media (max-width: 760px) {
+      body { font-size: 16px; } header { padding-block: 10px 6px; min-height: 56px; gap: 12px; } .brand { font-size: 18px; } #status { font-size: 15px; line-height: 1.15; margin: 0; text-align: left; grid-area: 2 / 1; } #tag { grid-area: 2 / 1; margin: 0; font-size: 15px; } body[data-state=idle] #status:not(:empty) { border-radius: 16px; padding: 8px 14px; } #status:empty { display: none; } header { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px; } #again { grid-area: 1 / 2 / span 2; }
+      #dock { gap: 14px; padding-top: 8px; } .lead { width: 100%; gap: 16px; } #spool { width: 92px; height: 92px; } body[data-state=done] #spool { width: 72px; height: 72px; } #spool-icon { scale: .8; } #title { font-size: 21px; } .row { margin-top: 10px; } .row .line { font-size: 15px; padding: 0 12px; }
+      body[data-state=idle] #dock { grid-template: "up inst rec" auto "sample next max" auto "band band band" auto "about about about" auto / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); row-gap: 6px; } .a-next { display: grid; place-items: center; min-height: 44px; } .a-up, .a-inst, .a-rec { font-size: 16px; min-height: 48px; padding: 0 4px; line-height: 1.05; white-space: normal; overflow-wrap: normal; } .a-inst { font-stretch: 70%; } .a-sample, .a-next, .a-max { font-size: 14px; line-height: 1.2; max-width: 12ch; } #mic { max-width: 150px; }
+      #band { width: 100%; height: 66px; justify-content: space-between; gap: 6px; } .cloth { flex: 1; width: auto; max-width: 76px; height: 46px; }
+      .tune { gap: 8px; } .cloth[aria-checked=true] { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text); } .tension { width: 100%; } .pick { flex: 1; } .tension input { flex: 1; width: auto; } .pick > span, .oct .w { display: none; } select { padding: 0 8px; text-align: center; width: 100%; font-size: 15px; } .oct button { width: 36px; } #oct { min-width: 22px; } .tune .line { padding: 0 10px; font-size: 15px; } .solid { padding: 0 16px; }
     }
+    @media (max-width: 760px) and (min-height: 521px) { #about { gap: 7px; } .steps { width: 100%; } .steps button { flex: 1 1 auto; padding: 0 8px; font-size: 15px; } .says { font-size: 15px; line-height: 1.25; } }
+    @media (max-width: 380px) { .tune { gap: 6px; } .oct button { width: 32px; } #oct { min-width: 18px; } select { font-size: 14px; padding: 0 4px; } .tune .line { padding: 0 8px; } .solid { padding: 0 12px; } }
+    @media (max-width: 345px) { .tune { gap: 4px; } .oct button { width: 28px; } select { padding: 0; letter-spacing: -.02em; font-stretch: 85%; } .lead { gap: 10px; } body[data-state=done] #spool { width: 60px; height: 60px; } .ab button { padding: 0 10px; font-size: 14px; font-stretch: 85%; } #tag { font-size: 13.5px; white-space: nowrap; font-stretch: 90%; } .a-sample { max-width: none; } .a-sample, .a-next, .a-max { font-size: 13.5px; } }
+    @media (max-height: 520px) and (min-width: 561px) {
+      header { min-height: 48px; padding-block: 4px 0; } #dock { padding-block: 4px 8px; gap: 6px 18px; flex-wrap: wrap; } #spool, body[data-state=done] #spool { width: 64px; height: 64px; } #spool-icon { scale: .6; } #title { font-size: 18px; max-width: none; } .row { margin-top: 6px; }
+      .a-up, .a-inst, .a-rec { min-height: 44px; font-size: 17px; } .a-sample, .a-max { min-height: 44px; font-size: 15px; } body[data-state=idle] #dock { grid-template: "up inst rec" auto "sample band max" auto "about about about" auto / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); row-gap: 2px; } .a-next { display: none; } #about { grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; justify-items: start; } .steps button { min-height: 40px; padding: 0 14px; font-size: 15px; } .says { text-align: left; font-size: 14px; line-height: 1.2; } body[data-state=idle] #band { justify-content: center; gap: 8px; } body[data-state=idle] .cloth { width: 34px; }
+      #band { width: auto; height: 56px; } .cloth { height: 40px; width: 44px; flex: none; } .lead { width: auto; } .tension { width: auto; } .tension input { width: 110px; flex: none; } .tune { gap: 10px; } .pick > span, .oct .w { display: none; } #oct { min-width: 30px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-    .tactile-module-interactive:hover {
-      transform: translateY(-2px);
-    }
-
-    .tactile-module-interactive:active {
-      transform: translateY(1px) scale(0.995);
-    }
-
-    /* Vermilion & Stone Surface Helpers */
-    .bg-vermilion {
-      background-color: var(--vermilion);
-      color: #121212;
-    }
-
-    .bg-vermilion:hover {
-      background-color: var(--vermilion-hover);
-    }
-
-    .bg-vermilion-static {
-      background-color: var(--vermilion);
-      color: #121212;
-    }
-
-    .bg-stone {
-      background-color: var(--stone-surface);
-      color: var(--ink-primary);
-    }
-
-    .bg-stone:hover {
-      background-color: var(--stone-hover);
-    }
-
-    .bg-obsidian {
-      background-color: var(--obsidian);
-      color: var(--cream-led);
-    }
-
-    /* Double Horizontal Header Rule */
-    .double-rule-band {
-      border-top: 1.5px solid var(--rule-color);
-      border-bottom: 1.5px solid var(--rule-color);
-      transition: border-color 0.28s ease;
-    }
-
-    /* Navigation active state */
-    .nav-link {
-      position: relative;
-      padding: 4px 2px;
-      color: var(--ink-primary);
-      opacity: 0.72;
-      transition: opacity 0.18s ease;
-    }
-
-    .nav-link:hover,
-    .nav-link.active {
-      opacity: 1;
-    }
-
-    .nav-link.active::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -2px;
-      height: 2px;
-      background-color: var(--vermilion);
-      border-radius: 2px;
-    }
-
-    /* ==========================================================================
-       CASSETTE REEL & ANIMATION KEYFRAMES
-       ========================================================================== */
-    @keyframes spinReel {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .reel-spinning {
-      animation: spinReel 2.4s linear infinite;
-    }
-
-    .reel-spinning-fast {
-      animation: spinReel 1.1s linear infinite;
-    }
-
-    @keyframes viewFadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .view-enter {
-      animation: viewFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    @keyframes checkDraw {
-      from {
-        stroke-dashoffset: 64;
-      }
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-
-    .animate-check {
-      stroke-dasharray: 64;
-      stroke-dashoffset: 0;
-      animation: checkDraw 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    @keyframes recPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.86); }
-    }
-
-    .rec-dot {
-      animation: recPulse 1s ease-in-out infinite;
-    }
-
-    /* Drag-over highlight on Studio Upload Card */
-    .drop-active {
-      outline: 2.5px dashed #121212;
-      outline-offset: -8px;
-      background-color: var(--vermilion-hover) !important;
-    }
-
-    /* Custom Waveform Bar Transitions */
-    .wave-bar {
-      transition: background-color 0.08s linear, height 0.16s ease;
-    }
   </style>
 </head>
-
-<body class="antialiased selection:bg-[#C9332B] selection:text-[#F2EFE9]">
-  <!-- Subtle tactile shell grain -->
-  <div class="shell-grain" aria-hidden="true"></div>
-
-  <!-- Main Responsive Hardware Deck Container -->
-  <div class="min-h-screen flex flex-col justify-between max-w-5xl mx-auto px-5 sm:px-8 md:px-12 py-6 sm:py-9">
-
-    <!-- ========================================================================
-         PERSISTENT HEADER (Matches TuneWeaver 2.0 Double-Rule Architecture)
-         ======================================================================== -->
-    <header class="w-full mb-7 sm:mb-9">
-      <!-- Top Row: Wordmark + Live Cassette Reel Emblem + Hardware Switches -->
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5">
-        <div class="flex items-center gap-3.5">
-          <button
-            type="button"
-            onclick="navigateTo('studio')"
-            class="font-display text-2xl sm:text-[28px] font-extrabold tracking-tight text-left focus:outline-none hover:opacity-85 transition-opacity"
-          >
-            TuneWeaver 2.0
-          </button>
-
-          <!-- Compact Cassette Dual-Reel Emblem & Live Tape Counter -->
-          <div
-            class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-[var(--rule-color)]/30 bg-[var(--bg-shell-elevated)]/70"
-            title="Cassette Transport Status"
-          >
-            <!-- Miniature Dual Cassette Spools SVG -->
-            <svg width="26" height="14" viewBox="0 0 26 14" fill="none" aria-hidden="true">
-              <rect x="0.75" y="0.75" width="24.5" height="12.5" rx="3" stroke="currentColor" stroke-width="1.2"/>
-              <g id="header-spool-left" style="transform-origin: 7px 7px;">
-                <circle cx="7" cy="7" r="3.2" stroke="currentColor" stroke-width="1.2"/>
-                <line x1="7" y1="3.8" x2="7" y2="10.2" stroke="currentColor" stroke-width="1"/>
-                <line x1="3.8" y1="7" x2="10.2" y2="7" stroke="currentColor" stroke-width="1"/>
-              </g>
-              <g id="header-spool-right" style="transform-origin: 19px 7px;">
-                <circle cx="19" cy="7" r="3.2" stroke="currentColor" stroke-width="1.2"/>
-                <line x1="19" y1="3.8" x2="19" y2="10.2" stroke="currentColor" stroke-width="1"/>
-                <line x1="15.8" y1="7" x2="22.2" y2="7" stroke="currentColor" stroke-width="1"/>
-              </g>
-              <line x1="10.2" y1="7" x2="15.8" y2="7" stroke="#C9332B" stroke-width="1.2"/>
-            </svg>
-            <span id="tape-counter" class="font-mono-tech text-[11px] font-medium tracking-wider uppercase">
-              TAPE A · 00:00
-            </span>
-          </div>
-        </div>
-
-        <!-- Hardware Rocker Switches: Mechanical Click SFX & Shell Theme -->
-        <div class="flex items-center gap-2">
-          <button
-            id="sfx-toggle-btn"
-            type="button"
-            onclick="toggleSfx()"
-            class="font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-[var(--rule-color)]/35 hover:border-[var(--rule-color)] transition-colors flex items-center gap-1.5"
-            title="Toggle tactile switch sound effects"
-          >
-            <span id="sfx-led" class="w-1.5 h-1.5 rounded-full bg-[#C9332B]"></span>
-            <span id="sfx-label">SFX ON</span>
-          </button>
-
-          <button
-            id="theme-toggle-btn"
-            type="button"
-            onclick="toggleTheme()"
-            class="font-mono-tech text-[10px] sm:text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full border border-[var(--rule-color)]/35 hover:border-[var(--rule-color)] transition-colors flex items-center gap-1.5"
-            title="Switch between Putty Shell and Type-IV Dark Deck"
-          >
-            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-            <span id="theme-label">PUTTY SHELL</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Double Horizontal Black Rule with Right-Aligned Navigation -->
-      <nav class="double-rule-band flex items-center justify-between py-1.5 px-1" aria-label="Primary Navigation">
-        <span id="header-context-tag" class="font-mono-tech text-[10px] uppercase tracking-widest opacity-60 hidden sm:inline">
-          CASSETTE MELODY WORKSTATION
-        </span>
-        <div class="flex items-center gap-6 sm:gap-9 ml-auto text-xs sm:text-[13px] font-medium">
-          <button type="button" data-nav="studio" onclick="navigateTo('studio')" class="nav-link active">
-            Studio
-          </button>
-          <button type="button" data-nav="instrument" onclick="navigateTo('instrument')" class="nav-link">
-            Instrument
-          </button>
-          <button type="button" data-nav="new-melody" onclick="startNewMelody()" class="nav-link">
-            New melody
-          </button>
-        </div>
-      </nav>
-    </header>
-
-    <!-- ========================================================================
-         MAIN VIEWPORT STAGE (8 Complete Interactive Screens)
-         ======================================================================== -->
-    <main id="app-stage" class="flex-1 flex flex-col justify-center">
-
-      <!-- ====================================================================
-           VIEW 1: STUDIO (Home — 3-Column Symmetric Hardware Module Grid)
-           ==================================================================== -->
-      <section id="view-studio" class="view-enter">
-        <!-- Inline Hardware Status Notification Banner (replaces alert/confirm) -->
-        <div
-          id="studio-status-banner"
-          class="hidden mb-4 px-4 py-2 rounded-full bg-[var(--bg-shell-elevated)] border border-[var(--rule-color)]/25 flex items-center justify-between text-xs font-mono-tech"
-        >
-          <span id="studio-status-text">Ready to capture your melody.</span>
-          <button type="button" onclick="hideStudioBanner()" class="underline ml-3 opacity-75 hover:opacity-100">Dismiss</button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6 items-stretch">
-
-          <!-- LEFT MODULE: UPLOAD CARD -->
-          <div
-            id="upload-dropzone"
-            ondragover="handleDragOver(event)"
-            ondragleave="handleDragLeave(event)"
-            ondrop="handleFileDrop(event)"
-            class="tactile-module tactile-module-interactive bg-vermilion rounded-[28px] p-6 sm:p-7 flex flex-col items-center justify-between min-h-[290px] sm:min-h-[340px] relative cursor-pointer"
-            onclick="triggerFileInput(event)"
-          >
-            <input
-              id="audio-file-input"
-              type="file"
-              accept=".wav,.mp3,.m4a,.ogg,audio/*"
-              class="hidden"
-              onchange="handleFileSelected(event)"
-            />
-
-            <span class="font-mono-tech text-[10px] uppercase tracking-widest text-[#121212]/70 self-start">
-              IN · A
-            </span>
-
-            <!-- Center Matte-Black Circle with Upload Arrow -->
-            <div class="flex flex-col items-center my-auto">
-              <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#121212] flex items-center justify-center shadow-inner transition-transform duration-200 group-hover:scale-105">
-                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#C9332B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                  <polyline points="17 8 12 3 7 8"/>
-                  <line x1="12" y1="3" x2="12" y2="15"/>
-                </svg>
-              </div>
-              <span class="mt-4 text-lg sm:text-xl font-semibold text-[#121212] tracking-tight">
-                Upload
-              </span>
-              <span class="mt-0.5 font-mono-tech text-[10px] text-[#121212]/75">
-                WAV · MP3 · M4A · OGG
-              </span>
-            </div>
-
-            <!-- Quick Sample Hum Trigger (Prevents dead-ends if user has no audio file handy) -->
-            <button
-              type="button"
-              onclick="event.stopPropagation(); loadSampleHum('upload')"
-              class="mt-3 px-3.5 py-1.5 rounded-full bg-[#121212]/12 hover:bg-[#121212]/20 text-[#121212] font-mono-tech text-[11px] font-medium transition-colors"
-            >
-              or load sample hum →
-            </button>
-          </div>
-
-          <!-- CENTER MODULE: INSTRUMENT SELECTOR + CONTINUOUS-LINE ART + CREATE! -->
-          <div class="flex flex-col justify-between gap-3.5 min-h-[290px] sm:min-h-[340px]">
-            <!-- Top Vermilion Pill Button -->
-            <button
-              type="button"
-              onclick="navigateTo('instrument')"
-              class="tactile-btn bg-vermilion w-full py-3.5 px-5 rounded-full font-semibold text-sm sm:text-[15px] text-[#121212] text-center"
-            >
-              Select your Instrument
-            </button>
-
-            <!-- Middle Vermilion Instrument Showcase Card with Single-Line SVG Artwork -->
-            <div class="tactile-module bg-vermilion-static rounded-[26px] flex-1 p-4 flex flex-col items-center justify-between relative overflow-hidden">
-              <div class="w-full flex items-center justify-between px-1">
-                <button
-                  type="button"
-                  onclick="cycleInstrument(-1)"
-                  aria-label="Previous instrument"
-                  class="w-7 h-7 rounded-full bg-[#121212]/10 hover:bg-[#121212]/20 flex items-center justify-center text-[#121212] transition-colors"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="15 18 9 12 15 6"/>
-                  </svg>
-                </button>
-                <span class="font-mono-tech text-[10px] uppercase tracking-widest text-[#121212]/70">
-                  PATCH 0<span id="studio-patch-num">1</span>
-                </span>
-                <button
-                  type="button"
-                  onclick="cycleInstrument(1)"
-                  aria-label="Next instrument"
-                  class="w-7 h-7 rounded-full bg-[#121212]/10 hover:bg-[#121212]/20 flex items-center justify-center text-[#121212] transition-colors"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="9 18 15 12 9 6"/>
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Dynamic Continuous Single-Line Instrument SVG Container -->
-              <div
-                id="studio-instrument-svg"
-                onclick="navigateTo('instrument')"
-                class="w-full flex-1 flex items-center justify-center cursor-pointer py-1"
-                title="Click to customize instrument"
-              >
-                <!-- Populated dynamically by renderInstrumentArt() -->
-              </div>
-
-              <div id="studio-instrument-label" class="text-sm sm:text-[15px] font-semibold text-[#121212] lowercase tracking-tight">
-                saxophone
-              </div>
-            </div>
-
-            <!-- Bottom Vermilion Pill Button: create! -->
-            <button
-              type="button"
-              onclick="handleStudioCreate()"
-              class="tactile-btn bg-vermilion w-full py-3.5 px-6 rounded-full font-display font-bold text-xl sm:text-2xl text-[#121212] tracking-tight"
-            >
-              create!
-            </button>
-          </div>
-
-          <!-- RIGHT MODULE: RECORD CARD (With Live Mic Visualizer & Fallback) -->
-          <div
-            id="record-module-card"
-            class="tactile-module tactile-module-interactive bg-vermilion rounded-[28px] p-6 sm:p-7 flex flex-col items-center justify-between min-h-[290px] sm:min-h-[340px] relative cursor-pointer"
-            onclick="handleRecordCardClick()"
-          >
-            <div class="w-full flex items-center justify-between">
-              <span class="font-mono-tech text-[10px] uppercase tracking-widest text-[#121212]/70">
-                MIC · B
-              </span>
-              <span id="rec-live-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#121212] text-[#F2EFE9] font-mono-tech text-[10px]">
-                <span class="w-2 h-2 rounded-full bg-[#C9332B] rec-dot"></span>
-                <span id="rec-timer-text">00:00 / 00:12</span>
-              </span>
-            </div>
-
-            <!-- Idle Mic State -->
-            <div id="record-idle-state" class="flex flex-col items-center my-auto">
-              <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#121212] flex items-center justify-center shadow-inner">
-                <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#C9332B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                  <line x1="12" y1="19" x2="12" y2="22"/>
-                </svg>
-              </div>
-              <span class="mt-4 text-lg sm:text-xl font-semibold text-[#121212] tracking-tight">
-                Record
-              </span>
-              <span class="mt-0.5 font-mono-tech text-[10px] text-[#121212]/75">
-                HUM OR SING · MAX 12S
-              </span>
-            </div>
-
-            <!-- Active Recording State (Live Level Bars + Stop Button) -->
-            <div id="record-active-state" class="hidden w-full flex-col items-center my-auto">
-              <div class="w-full h-24 rounded-2xl bg-[#121212] px-4 py-3 flex items-center justify-center gap-1.5" id="live-mic-meter">
-                <!-- 16 dynamic level bars populated by JS -->
-              </div>
-              <p class="mt-3 text-xs font-medium text-[#121212] text-center">
-                Hum your melody into the mic...
-              </p>
-              <button
-                type="button"
-                onclick="event.stopPropagation(); stopRecording()"
-                class="tactile-btn mt-3 px-5 py-2 rounded-full bg-[#121212] text-[#F2EFE9] font-semibold text-xs tracking-wide"
-              >
-                Stop &amp; Review
-              </button>
-            </div>
-
-            <span id="record-footer-hint" class="font-mono-tech text-[10px] text-[#121212]/75">
-              TAP TO CAPTURE TAKE
-            </span>
-          </div>
-        </div>
-
-        <!-- ================================================================
-             LANDING PAGE CASSETTE LINER-NOTE PROJECT OVERVIEW
-             ================================================================ -->
-        <article
-          aria-label="About TuneWeaver 2.0"
-          class="mt-7 sm:mt-9 rounded-[24px] border border-[var(--rule-color)] bg-[var(--bg-shell-elevated)]/85 px-6 sm:px-8 py-6 relative shadow-sm"
-        >
-          <!-- Corner Hardware Chassis Screws -->
-          <span aria-hidden="true" class="hidden sm:block w-2 h-2 rounded-full border border-[var(--rule-color)]/45 absolute top-3.5 left-3.5"></span>
-          <span aria-hidden="true" class="hidden sm:block w-2 h-2 rounded-full border border-[var(--rule-color)]/45 absolute top-3.5 right-3.5"></span>
-
-          <!-- Liner-Note Top Index Strip -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--rule-color)]">
-            <div class="flex items-center gap-2.5">
-              <span class="w-2 h-2 rounded-full bg-[#C9332B]"></span>
-              <span class="font-mono-tech text-[11px] font-semibold uppercase tracking-widest">
-                SIDE A // ABOUT THE PROJECT
-              </span>
-            </div>
-            <span class="font-mono-tech text-[10px] uppercase tracking-wider opacity-65">
-              J-CARD LINER NOTES · NR-OFF
-            </span>
-          </div>
-
-          <!-- Project Summary -->
-          <div class="mt-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div class="max-w-2xl">
-              <h2 class="font-display text-lg sm:text-xl font-bold tracking-tight">
-                A tactile melodic sketchpad for fleeting musical ideas.
-              </h2>
-              <p class="mt-1.5 text-xs sm:text-sm leading-relaxed opacity-85">
-                TuneWeaver 2.0 bridges spontaneous vocal humming and studio production. Capture an off-the-cuff melody into your browser, map its pitch contour and rhythm onto expressive acoustic or analog instruments, and export DAW-ready stems in seconds.
-              </p>
-            </div>
-          </div>
-
-          <!-- 3-Column Workflow Summary Grid -->
-          <div class="mt-5 pt-4 border-t border-[var(--rule-color)]/30 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            <div>
-              <div class="font-mono-tech text-[11px] font-semibold tracking-wider text-[#C9332B]">
-                01 / CAPTURE
-              </div>
-              <p class="mt-1 text-xs leading-relaxed opacity-80">
-                Hum into your mic or drop in an existing voice memo or audio sample.
-              </p>
-            </div>
-
-            <div>
-              <div class="font-mono-tech text-[11px] font-semibold tracking-wider text-[#C9332B]">
-                02 / WEAVE
-              </div>
-              <p class="mt-1 text-xs leading-relaxed opacity-80">
-                Extract pitch contour and rhythm, re-voicing your idea into expressive instruments.
-              </p>
-            </div>
-
-            <div>
-              <div class="font-mono-tech text-[11px] font-semibold tracking-wider text-[#C9332B]">
-                03 / EXPORT
-              </div>
-              <p class="mt-1 text-xs leading-relaxed opacity-80">
-                Download editable MIDI note data or uncompressed 16-bit WAV stems for your next session.
-              </p>
-            </div>
-          </div>
-
-          <!-- Liner-Note Technical Footer -->
-          <div class="mt-5 pt-3 border-t border-[var(--rule-color)]/20 flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] opacity-65">
-            <span>Built with Web Audio API • Zero-backend browser synthesis • Ready for VS Code &amp; GitHub Pages</span>
-            <span>STEREO / MONO COMPATIBLE</span>
-          </div>
-        </article>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 2: UPLOAD READY (Matches Screenshot 1 Right Panel)
-           ==================================================================== -->
-      <section id="view-upload-ready" class="hidden view-enter">
-        <div class="flex flex-col items-center justify-center py-8 sm:py-12 text-center">
-          <!-- Large Matte-Black Circle with Animated Vermilion Checkmark -->
-          <div class="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-[#121212] flex items-center justify-center shadow-lg">
-            <svg width="58" height="58" viewBox="0 0 52 52" fill="none">
-              <path
-                id="upload-check-path"
-                class="animate-check"
-                d="M13 27L22 36L40 16"
-                stroke="#C9332B"
-                stroke-width="5.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-
-          <h1 class="mt-6 font-display text-2xl sm:text-3xl font-bold tracking-tight">
-            File Uploaded!
-          </h1>
-
-          <!-- Uploaded Filename & Duration Pill Badge -->
-          <div class="mt-3 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[var(--bg-shell-elevated)] border border-[var(--rule-color)]/25 font-mono-tech text-xs">
-            <span class="w-2 h-2 rounded-full bg-[#C9332B]"></span>
-            <span id="uploaded-file-badge">vocal_hum_sketch.wav · 00:12</span>
-          </div>
-
-          <!-- Vermilion Proceed Pill Button -->
-          <button
-            type="button"
-            onclick="navigateTo('review-take')"
-            class="tactile-btn bg-vermilion mt-7 px-11 py-3.5 rounded-full font-semibold text-base sm:text-lg text-[#121212]"
-          >
-            proceed
-          </button>
-        </div>
-
-        <p class="mt-6 font-mono-tech text-[11px] opacity-65">
-          Audio buffer decoded · Ready for pitch &amp; rhythm review.
-        </p>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 3: CHOOSE INSTRUMENT (Matches Screenshot 5 Left Panel + Full Kit)
-           ==================================================================== -->
-      <section id="view-instrument" class="hidden view-enter">
-        <div class="max-w-3xl">
-          <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-            YOUR INSTRUMENT
-          </p>
-          <h1 id="inst-view-title" class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Saxophone
-          </h1>
-          <p id="inst-view-subtitle" class="mt-1.5 text-sm sm:text-base opacity-85">
-            Warm, expressive and ready for your melody.
-          </p>
-
-          <!-- Interactive Instrument Selector Pills -->
-          <div id="instrument-selector-pills" class="mt-6 flex flex-wrap gap-2.5">
-            <!-- Populated dynamically by JS -->
-          </div>
-
-          <!-- Two-Column Detail: Continuous Line Preview Card + Walkthrough Steps -->
-          <div class="mt-6 grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
-            <div class="sm:col-span-5 bg-vermilion-static rounded-[24px] p-5 flex flex-col items-center justify-between min-h-[190px] shadow-sm">
-              <div id="inst-view-svg" class="w-full h-28 flex items-center justify-center">
-                <!-- Continuous line SVG -->
-              </div>
-              <button
-                type="button"
-                onclick="auditionCurrentInstrument()"
-                class="tactile-btn mt-2 px-4 py-1.5 rounded-full bg-[#121212] text-[#F2EFE9] font-mono-tech text-[11px] flex items-center gap-1.5"
-              >
-                <span>▶</span> Audition tone
-              </button>
-            </div>
-
-            <div class="sm:col-span-7 space-y-3.5">
-              <p class="text-xs sm:text-sm opacity-80 font-medium">
-                This walkthrough follows the <span id="inst-walkthrough-name" class="lowercase font-semibold">saxophone</span> journey.
-              </p>
-
-              <ol class="space-y-2.5 text-sm">
-                <li class="flex items-center gap-3">
-                  <span class="font-mono-tech text-xs font-semibold opacity-65">01</span>
-                  <span>Upload a sample or record an idea</span>
-                </li>
-                <li class="flex items-center gap-3">
-                  <span class="font-mono-tech text-xs font-semibold opacity-65">02</span>
-                  <span>Create and preview your melody</span>
-                </li>
-                <li class="flex items-center gap-3">
-                  <span class="font-mono-tech text-xs font-semibold opacity-65">03</span>
-                  <span>Explore MIDI and WAV export</span>
-                </li>
-              </ol>
-
-              <div class="pt-3">
-                <button
-                  id="use-instrument-btn"
-                  type="button"
-                  onclick="confirmInstrumentSelection()"
-                  class="tactile-btn bg-vermilion w-full sm:w-auto px-9 py-3.5 rounded-full font-semibold text-sm sm:text-base text-[#121212]"
-                >
-                  Use Saxophone
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 4: REVIEW YOUR TAKE (02 / REVIEW YOUR TAKE)
-           ==================================================================== -->
-      <section id="view-review-take" class="hidden view-enter">
-        <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-          02 / REVIEW YOUR TAKE
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-          Your idea is ready.
-        </h1>
-        <p class="mt-1.5 text-sm sm:text-base opacity-85">
-          Use this take or record again before creating your melody.
-        </p>
-
-        <!-- Wide Vermilion Waveform Card (Clickable to Audition Raw Input) -->
-        <div
-          id="review-waveform-card"
-          onclick="toggleAuditionRawTake()"
-          title="Click to audition your raw recorded/uploaded take"
-          class="tactile-module bg-vermilion-static mt-6 rounded-[26px] px-6 sm:px-8 py-6 cursor-pointer relative overflow-hidden"
-        >
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center gap-2.5">
-              <span class="font-semibold text-sm sm:text-base text-[#121212]">Recorded melody</span>
-              <span id="raw-audition-pill" class="px-2.5 py-0.5 rounded-full bg-[#121212]/12 text-[#121212] font-mono-tech text-[10px]">
-                CLICK TO AUDITION
-              </span>
-            </div>
-            <span id="review-source-tag" class="font-mono-tech text-[10px] uppercase tracking-wider text-[#121212]/75">
-              MIC TAKE
-            </span>
-          </div>
-
-          <!-- 36 Vertical Black Waveform Bars + Duration -->
-          <div class="flex items-center justify-between gap-4 sm:gap-8">
-            <div id="review-waveform-bars" class="flex-1 h-16 flex items-center justify-between gap-[3px] sm:gap-1.5">
-              <!-- 36 vertical black bars rendered by JS -->
-            </div>
-            <span id="review-duration" class="font-mono-tech text-sm sm:text-base font-semibold text-[#121212] shrink-0">
-              00:12
-            </span>
-          </div>
-        </div>
-
-        <!-- Bottom Action Row -->
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-5">
-            <button
-              type="button"
-              onclick="handleRecordAgain()"
-              class="tactile-btn bg-stone px-7 py-3 rounded-full font-semibold text-sm"
-            >
-              Record again
-            </button>
-            <button
-              type="button"
-              onclick="navigateTo('instrument')"
-              id="review-instrument-label"
-              class="font-semibold text-sm sm:text-base hover:underline"
-              title="Change instrument"
-            >
-              Saxophone
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onclick="startWeavingProcess()"
-            class="tactile-btn bg-vermilion px-9 py-3 rounded-full font-semibold text-sm sm:text-base text-[#121212]"
-          >
-            Create melody
-          </button>
-        </div>
-
-        <p id="review-footnote" class="mt-5 font-mono-tech text-[11px] opacity-65">
-          Captured audio contour ready for harmonic weaving.
-        </p>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 5: PROCESSING (03 / WEAVING YOUR MELODY)
-           ==================================================================== -->
-      <section id="view-processing" class="hidden view-enter">
-        <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-          03 / WEAVING YOUR MELODY
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-          A little hum. A new sound.
-        </h1>
-        <p class="mt-1.5 text-sm sm:text-base opacity-85">
-          Finding the pitch, rhythm and shape of your idea.
-        </p>
-
-        <!-- Wide Vermilion Status Module with Spinning Cassette Reels -->
-        <div class="tactile-module bg-vermilion-static mt-6 rounded-[26px] px-6 sm:px-8 py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div class="space-y-2.5 text-base sm:text-lg font-semibold text-[#121212]">
-            <div id="proc-step-1" class="flex items-center gap-2.5 transition-opacity duration-300 opacity-35">
-              <span class="w-2 h-2 rounded-full bg-[#121212]"></span>
-              <span>Pitch detected</span>
-            </div>
-            <div id="proc-step-2" class="flex items-center gap-2.5 transition-opacity duration-300 opacity-35">
-              <span class="w-2 h-2 rounded-full bg-[#121212]"></span>
-              <span>Rhythm mapped</span>
-            </div>
-            <div id="proc-step-3" class="flex items-center gap-2.5 transition-opacity duration-300 opacity-35">
-              <span class="w-2 h-2 rounded-full bg-[#121212]"></span>
-              <span id="proc-step-3-text">Rendering your instrument...</span>
-            </div>
-          </div>
-
-          <!-- Dual Spinning Cassette Tape Reels Graphic -->
-          <div class="flex items-center gap-4 self-end sm:self-center bg-[#121212]/10 px-5 py-3 rounded-2xl">
-            <svg width="42" height="42" viewBox="0 0 42 42" fill="none" class="reel-spinning-fast">
-              <circle cx="21" cy="21" r="18" stroke="#121212" stroke-width="2.2"/>
-              <circle cx="21" cy="21" r="6" stroke="#121212" stroke-width="2"/>
-              <line x1="21" y1="3" x2="21" y2="15" stroke="#121212" stroke-width="2"/>
-              <line x1="21" y1="27" x2="21" y2="39" stroke="#121212" stroke-width="2"/>
-              <line x1="3" y1="21" x2="15" y2="21" stroke="#121212" stroke-width="2"/>
-              <line x1="27" y1="21" x2="39" y2="21" stroke="#121212" stroke-width="2"/>
-            </svg>
-            <div class="h-0.5 w-8 bg-[#121212]"></div>
-            <svg width="42" height="42" viewBox="0 0 42 42" fill="none" class="reel-spinning-fast">
-              <circle cx="21" cy="21" r="18" stroke="#121212" stroke-width="2.2"/>
-              <circle cx="21" cy="21" r="6" stroke="#121212" stroke-width="2"/>
-              <line x1="21" y1="3" x2="21" y2="15" stroke="#121212" stroke-width="2"/>
-              <line x1="21" y1="27" x2="21" y2="39" stroke="#121212" stroke-width="2"/>
-              <line x1="3" y1="21" x2="15" y2="21" stroke="#121212" stroke-width="2"/>
-              <line x1="27" y1="21" x2="39" y2="21" stroke="#121212" stroke-width="2"/>
-            </svg>
-          </div>
-        </div>
-
-        <!-- Horizontal Black/Stone Progress Bar -->
-        <div class="mt-5 w-full h-1.5 rounded-full bg-[var(--stone-surface)] overflow-hidden">
-          <div id="processing-progress-bar" class="h-full bg-[var(--ink-primary)] rounded-full transition-all duration-100" style="width: 0%;"></div>
-        </div>
-
-        <!-- Cancel Action & Status Text -->
-        <div class="mt-5 flex flex-wrap items-center gap-5">
-          <button
-            type="button"
-            onclick="cancelWeaving()"
-            class="tactile-btn bg-stone px-8 py-2.5 rounded-full font-semibold text-sm"
-          >
-            Cancel
-          </button>
-          <span class="font-mono-tech text-xs opacity-75">
-            Synthesizing <span id="proc-inst-label">Saxophone</span> tape master...
-          </span>
-        </div>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 6: YOUR MELODY & PLAYBACK PREVIEW (04 / YOUR MELODY)
-           Matches Screenshot 3 (Idle & Active Playback States)
-           ==================================================================== -->
-      <section id="view-your-melody" class="hidden view-enter">
-        <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-          04 / YOUR MELODY
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-          From your hum to something new.
-        </h1>
-        <p class="mt-1.5 text-sm sm:text-base opacity-85">
-          A melody shaped by your idea. Preview it, then take it to your next session.
-        </p>
-
-        <!-- High-Contrast Obsidian Black Cassette-Window Card -->
-        <div class="tactile-module bg-obsidian mt-6 rounded-[26px] px-6 sm:px-8 py-6">
-          <div class="flex items-center justify-between mb-5">
-            <span class="font-semibold text-sm sm:text-base text-[#F2EFE9]">Your melody</span>
-            <span id="melody-card-instrument" class="text-xs sm:text-sm font-medium text-[#F2EFE9]/80">
-              Saxophone
-            </span>
-          </div>
-
-          <!-- 42 Vertical Waveform Bars (Vermilion -> Warm Cream #F2EFE9 as played) -->
-          <div
-            id="melody-waveform-bars"
-            onclick="seekMelodyWaveform(event)"
-            title="Click anywhere on the waveform to seek"
-            class="h-16 flex items-center justify-between gap-[2px] sm:gap-1.5 cursor-pointer select-none"
-          >
-            <!-- 42 bars generated by JS -->
-          </div>
-
-          <!-- Horizontal Red Progress Indicator Bar Underneath -->
-          <div
-            onclick="seekMelodyWaveform(event)"
-            class="mt-5 w-full h-[3px] rounded-full bg-[#F2EFE9]/25 overflow-hidden cursor-pointer"
-          >
-            <div id="melody-progress-line" class="h-full bg-[#C9332B] rounded-full" style="width: 0%;"></div>
-          </div>
-        </div>
-
-        <!-- Bottom Controls: Play/Pause Preview, Start Over, Export Melody -->
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div class="flex flex-wrap items-center gap-3.5">
-            <button
-              id="play-preview-btn"
-              type="button"
-              onclick="toggleMelodyPlayback()"
-              class="tactile-btn bg-vermilion px-8 py-3 rounded-full font-semibold text-sm sm:text-base text-[#121212] min-w-[152px]"
-            >
-              Play preview
-            </button>
-            <button
-              type="button"
-              onclick="startNewMelody()"
-              class="tactile-btn bg-stone px-7 py-3 rounded-full font-semibold text-sm sm:text-base"
-            >
-              Start over
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onclick="goToExportPreview()"
-            class="tactile-btn bg-vermilion px-8 py-3 rounded-full font-semibold text-sm sm:text-base text-[#121212]"
-          >
-            Export melody
-          </button>
-        </div>
-
-        <p id="playback-status-caption" class="mt-5 font-mono-tech text-[11px] opacity-65">
-          Web Audio synthesizer armed · Tap Play preview to audition your woven track.
-        </p>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 7: EXPORT PREVIEW (05 / TAKE IT FURTHER)
-           Matches Screenshot 4 Left Panel & Screenshot 5 Right Panel
-           ==================================================================== -->
-      <section id="view-export-preview" class="hidden view-enter">
-        <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-          05 / TAKE IT FURTHER
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-          Your melody. Your next move.
-        </h1>
-        <p class="mt-1.5 text-sm sm:text-base opacity-85">
-          Choose an export format for your next music session.
-        </p>
-
-        <!-- Two Large Selectable Format Cards -->
-        <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-          <!-- MIDI Format Card -->
-          <button
-            id="format-card-midi"
-            type="button"
-            onclick="selectExportFormat('MIDI')"
-            class="tactile-module tactile-module-interactive bg-vermilion-static rounded-[24px] p-6 sm:p-7 text-left transition-colors"
-          >
-            <div class="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight">
-              MIDI
-            </div>
-            <p class="mt-1.5 text-sm opacity-90">
-              Editable notes for your DAW.
-            </p>
-          </button>
-
-          <!-- WAV Format Card -->
-          <button
-            id="format-card-wav"
-            type="button"
-            onclick="selectExportFormat('WAV')"
-            class="tactile-module tactile-module-interactive bg-stone rounded-[24px] p-6 sm:p-7 text-left transition-colors"
-          >
-            <div class="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight">
-              WAV
-            </div>
-            <p class="mt-1.5 text-sm opacity-90">
-              Uncompressed audio.
-            </p>
-          </button>
-        </div>
-
-        <!-- Dynamic Selected Format Status Line -->
-        <div class="mt-5 flex items-center gap-8 text-sm">
-          <span class="opacity-80">Selected format</span>
-          <span id="selected-format-readout" class="font-display font-extrabold text-base">MIDI</span>
-        </div>
-
-        <!-- Bottom Controls -->
-        <div class="mt-5 flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onclick="navigateTo('your-melody')"
-            class="tactile-btn bg-stone px-7 py-3 rounded-full font-semibold text-sm sm:text-base"
-          >
-            Back to melody
-          </button>
-
-          <button
-            type="button"
-            onclick="navigateTo('export-ready')"
-            class="tactile-btn bg-vermilion px-9 py-3 rounded-full font-semibold text-sm sm:text-base text-[#121212]"
-          >
-            Prepare export
-          </button>
-        </div>
-
-        <p class="mt-5 font-mono-tech text-[11px] opacity-65">
-          Standard MIDI (.mid) &amp; 16-bit 44.1kHz PCM (.wav) generators ready.
-        </p>
-      </section>
-
-      <!-- ====================================================================
-           VIEW 8: EXPORT READY (06 / READY FOR YOUR NEXT SESSION)
-           Matches Screenshot 4 Right Panel & Screenshot 6
-           ==================================================================== -->
-      <section id="view-export-ready" class="hidden view-enter">
-        <p class="font-mono-tech text-[11px] uppercase tracking-widest opacity-70">
-          06 / READY FOR YOUR NEXT SESSION
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
-          Keep the idea moving.
-        </h1>
-        <p class="mt-1.5 text-sm sm:text-base opacity-85">
-          Your export selection is ready to review.
-        </p>
-
-        <!-- Wide Vermilion Export Summary Card + Real Binary File Download -->
-        <div class="tactile-module bg-vermilion-static mt-6 rounded-[26px] px-6 sm:px-8 py-6 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div>
-            <div class="font-bold text-base sm:text-lg text-[#121212]">
-              Melody export preview
-            </div>
-            <div id="export-summary-instrument" class="mt-2 text-sm sm:text-base font-medium text-[#121212]">
-              Saxophone
-            </div>
-          </div>
-
-          <div class="flex items-center gap-4 sm:gap-6">
-            <span id="export-summary-format" class="font-display font-extrabold text-lg sm:text-xl text-[#121212]">
-              MIDI
-            </span>
-            <button
-              id="download-export-btn"
-              type="button"
-              onclick="downloadExportedFile()"
-              class="tactile-btn px-5 py-2.5 rounded-full bg-[#121212] text-[#F2EFE9] font-mono-tech text-xs font-medium flex items-center gap-2"
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              <span id="download-btn-label">Download .MID</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Bottom Controls -->
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onclick="navigateTo('your-melody')"
-            class="tactile-btn bg-stone px-7 py-3 rounded-full font-semibold text-sm sm:text-base"
-          >
-            Back to melody
-          </button>
-
-          <button
-            type="button"
-            onclick="startNewMelody()"
-            class="tactile-btn bg-vermilion px-8 py-3 rounded-full font-semibold text-sm sm:text-base text-[#121212]"
-          >
-            Make another melody
-          </button>
-        </div>
-
-        <p id="export-download-feedback" class="mt-5 font-mono-tech text-[11px] opacity-65">
-          Click Download to save a playable file directly to your session folder.
-        </p>
-      </section>
-
-    </main>
-
-    <!-- Subtle Hardware Serial Footer -->
-    <footer class="mt-10 pt-4 border-t border-[var(--rule-color)]/20 flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] opacity-55">
-      <span>TW-2026 · ANALOG-DIGITAL MELODY WEAVER</span>
-      <span id="footer-session-spec">44.1KHZ / 16-BIT PCM · TYPE-I PUTTY SHELL</span>
-    </footer>
+<body data-state="idle">
+  <canvas id="under" aria-hidden="true"></canvas>
+  <h1 id="word" aria-label="TuneWeaver. Hum a tune."></h1>
+  <canvas id="loom" tabindex="0" role="application" aria-label="The loom. Drag across the strings to move them."></canvas>
+
+  <div id="trio" data-in="idle">
+    <button type="button" class="pad" id="pad-up" aria-label="Upload a recording"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 31V9M15 17l9-9 9 9M8 29v8a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-8"/></svg></button>
+    <button type="button" class="pad" id="pad-inst" aria-label="Next instrument"></button>
+    <button type="button" class="pad" id="pad-rec" aria-label="Record a hum"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="17" y="5" width="14" height="23" rx="7"/><path d="M9 22v2a15 15 0 0 0 30 0v-2M24 39v5"/></svg></button>
   </div>
 
-  <!-- ==========================================================================
-       APPLICATION LOGIC: STATE, CONTINUOUS-LINE SVGs, WEB AUDIO ENGINE & EXPORTERS
-       ========================================================================== -->
+  <header>
+    <p class="brand">TuneWeaver</p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="tag" data-in="idle"></p>
+    <button type="button" id="again" class="line" data-in="done">Hum again</button>
+  </header>
+
+  <div id="chip" hidden><span id="chip-name"></span><button type="button" id="snip">Snip</button></div>
+
+  <main id="dock">
+    <button type="button" class="line a-up" id="file-btn" data-in="idle">Upload</button>
+    <button type="button" class="line a-inst" id="inst" data-in="idle" aria-label="Next instrument"></button>
+    <button type="button" class="solid a-rec" id="rec" data-in="idle">Record</button>
+    <button type="button" class="text a-sample" id="sample" data-in="idle">or try a sample hum</button>
+    <p class="a-next" data-in="idle">Tap to change</p>
+    <p class="a-max" data-in="idle">Up to 20 seconds</p>
+
+    <div class="lead">
+      <button type="button" id="spool" aria-label="Start humming"><canvas id="reel" width="240" height="240" aria-hidden="true"></canvas><span id="spool-icon" aria-hidden="true"></span></button>
+      <div class="tell">
+        <p id="title"></p>
+        <div class="row" data-in="rec"><button type="button" class="solid" id="create">Create!</button><button type="button" class="line" id="cancel">Cancel</button><select id="mic" aria-label="Microphone" hidden></select></div>
+        <div class="row ab" data-in="done" role="group" aria-label="What to listen to"><button type="button" data-hear="band" aria-pressed="true"></button><button type="button" data-hear="hum" aria-pressed="false">My hum</button></div>
+      </div>
+    </div>
+
+    <div class="tune" data-in="done">
+      <label class="tension"><span>Loose</span><input type="range" id="tension" min="0" max="100" value="62" aria-label="Thread tension. Loose follows every bend of your voice, tight plays perfectly in tune."><span>Tight</span></label>
+      <label class="pick"><span>Key</span><select id="key"></select></label>
+      <div class="oct" role="group" aria-label="Octave"><button type="button" data-oct="-1" aria-label="One octave down">−</button><span id="oct">Octave 0</span><button type="button" data-oct="1" aria-label="One octave up">+</button></div>
+      <button type="button" class="line" id="undo" disabled>Undo</button>
+      <div class="save"><button type="button" class="solid" id="save" aria-expanded="false" aria-controls="menu">Save</button>
+        <div id="menu" hidden><button type="button" data-save="wav">Sound<small>WAV, ready to share</small></button><button type="button" data-save="mid">Notes<small>MIDI, to edit in a music app</small></button><button type="button" data-save="png">Cloth<small>PNG, your tune as a picture</small></button></div></div>
+    </div>
+
+    <div id="band" role="radiogroup" aria-label="Instrument"></div>
+
+    <section id="about" data-in="idle" aria-label="About TuneWeaver">
+      <div class="steps"><button type="button" data-step="idea" aria-pressed="true">The idea</button><button type="button" data-step="listen" aria-pressed="false">Listen</button><button type="button" data-step="tune" aria-pressed="false">Tune</button><button type="button" data-step="weave" aria-pressed="false">Weave</button></div>
+      <div class="says" aria-live="polite">
+        <p data-about="idea" class="on">I made TuneWeaver to catch fleeting melodies. Hum one, and hear an instrument play it.</p>
+        <p data-about="listen">It reads your pitch 100 times a second, right in your browser. Your recording never leaves your device.</p>
+        <p data-about="tune">It finds each note you meant, works out how sharp or flat you were, and puts it in tune.</p>
+        <p data-about="weave">Your notes become cloth on the strings. Reshape the tune, then save it as sound, MIDI or a picture.</p>
+      </div>
+    </section>
+  </main>
+  <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" hidden>
+  <div id="drop" hidden>Drop it on the loom</div>
+
   <script>
-    /**
-     * Instrument Patch Definitions
-     * Includes continuous single-line SVG paths, GM MIDI program numbers,
-     * and Web Audio API synthesis parameters.
-     */
-    const INSTRUMENTS = [
-      {
-        id: 'saxophone',
-        name: 'Saxophone',
-        subtitle: 'Warm, expressive and ready for your melody.',
-        gmProgram: 65, // Alto Sax
-        waveType: 'sawtooth',
-        subWave: 'triangle',
-        filterFreq: 1350,
-        filterQ: 2.8,
-        attack: 0.065,
-        release: 0.16,
-        vibratoRate: 5.2,
-        vibratoDepth: 6,
-        // Continuous single-line saxophone contour entering left and exiting right
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 66 C 28 66, 44 74, 62 68 C 76 63, 84 48, 96 42 L 106 37 C 110 35, 114 38, 112 42 L 103 52 C 98 58, 102 68, 108 82 C 113 94, 122 100, 130 96 C 138 92, 137 78, 133 65 L 122 33 C 119 24, 125 18, 134 21 L 146 25 C 149 26, 148 30, 144 29 L 132 26 C 127 25, 126 29, 128 35 L 141 72 C 146 86, 144 103, 131 107 C 117 111, 105 99, 98 83 L 88 59 C 85 52, 91 49, 95 55 L 111 85 C 116 94, 126 95, 131 87 C 135 80, 131 68, 126 55 C 133 52, 143 44, 152 34 C 158 27, 165 30, 162 38 C 158 48, 155 56, 164 58 C 176 61, 198 52, 232 56"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
-      },
-      {
-        id: 'synth',
-        name: 'Analog Synth',
-        subtitle: 'Tape-saturated polysynth oscillators with warm filter sweep.',
-        gmProgram: 81, // Lead 2 (sawtooth)
-        waveType: 'sawtooth',
-        subWave: 'square',
-        filterFreq: 1850,
-        filterQ: 4.2,
-        attack: 0.025,
-        release: 0.22,
-        vibratoRate: 4.0,
-        vibratoDepth: 4,
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 68 L 44 68 L 54 40 L 186 40 L 196 68 L 196 86 L 44 86 L 44 68 L 196 68 M 66 54 A 5 5 0 1 1 76 54 A 5 5 0 1 1 66 54 M 90 54 A 5 5 0 1 1 100 54 A 5 5 0 1 1 90 54 M 116 50 L 174 50 L 174 58 L 116 58 Z M 66 68 L 66 86 M 84 68 L 84 86 M 102 68 L 102 86 M 120 68 L 120 86 M 138 68 L 138 86 M 156 68 L 156 86 M 174 68 L 174 86 M 196 74 C 212 74, 222 64, 232 64"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
-      },
-      {
-        id: 'piano',
-        name: 'Electric Piano',
-        subtitle: 'Warm vintage electro-mechanical tines with gentle bell overtones.',
-        gmProgram: 4, // Electric Piano 1
-        waveType: 'triangle',
-        subWave: 'sine',
-        filterFreq: 1180,
-        filterQ: 1.4,
-        attack: 0.012,
-        release: 0.38,
-        vibratoRate: 3.2,
-        vibratoDepth: 2.5,
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 74 L 54 74 L 54 44 C 54 26, 86 24, 108 38 C 128 50, 152 44, 174 54 C 184 58, 188 66, 188 74 L 54 74 L 54 86 L 188 86 L 188 74 M 72 74 L 72 98 M 172 74 L 172 98 M 104 42 L 136 66 M 188 78 C 206 78, 218 68, 232 68"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
-      },
-      {
-        id: 'flute',
-        name: 'Concert Flute',
-        subtitle: 'Airy breath-driven harmonic tone with lyrical high register.',
-        gmProgram: 73, // Flute
-        waveType: 'sine',
-        subWave: 'triangle',
-        filterFreq: 1950,
-        filterQ: 1.6,
-        attack: 0.075,
-        release: 0.18,
-        vibratoRate: 5.5,
-        vibratoDepth: 5.5,
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 64 L 44 64 L 44 58 L 196 58 L 196 66 L 44 66 L 44 64 M 64 58 A 4 4 0 1 1 72 58 M 92 58 A 3 3 0 1 1 98 58 M 112 58 A 3 3 0 1 1 118 58 M 132 58 A 3 3 0 1 1 138 58 M 156 58 A 3 3 0 1 1 162 58 M 176 58 A 3 3 0 1 1 182 58 M 196 62 C 210 62, 220 55, 232 55"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
-      },
-      {
-        id: 'guitar',
-        name: 'Acoustic Guitar',
-        subtitle: 'Intimate fingerstyle warmth with woody acoustic resonance.',
-        gmProgram: 24, // Acoustic Guitar (nylon)
-        waveType: 'triangle',
-        subWave: 'sawtooth',
-        filterFreq: 1480,
-        filterQ: 1.8,
-        attack: 0.014,
-        release: 0.34,
-        vibratoRate: 4.2,
-        vibratoDepth: 3.0,
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 62 L 52 62 C 52 44, 74 42, 84 50 C 92 56, 100 54, 106 46 C 112 38, 122 44, 118 54 L 178 54 L 194 46 C 200 44, 202 52, 196 56 L 194 66 L 118 66 C 122 76, 112 82, 106 74 C 100 66, 92 64, 84 70 C 74 78, 52 76, 52 62 M 74 55 L 74 69 M 90 55 L 90 69 M 196 60 L 232 60"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
-      },
-      {
-        id: 'cello',
-        name: 'Solo Cello',
-        subtitle: 'Deep bowed harmonics with rich acoustic body bloom.',
-        gmProgram: 42, // Cello
-        waveType: 'sawtooth',
-        subWave: 'triangle',
-        filterFreq: 1120,
-        filterQ: 3.1,
-        attack: 0.11,
-        release: 0.25,
-        vibratoRate: 5.6,
-        vibratoDepth: 7,
-        svg: `
-          <svg viewBox="0 0 240 120" class="w-48 sm:w-56 h-24 sm:h-28 overflow-visible" fill="none">
-            <path
-              d="M 8 62 L 62 62 C 62 46, 84 44, 94 52 C 102 58, 112 58, 120 50 C 132 38, 162 40, 162 62 C 162 84, 132 86, 120 74 C 112 66, 102 66, 94 72 C 84 80, 62 78, 62 62 L 186 62 C 192 62, 194 56, 189 56 C 184 56, 184 66, 192 66 L 232 66"
-              stroke="#121212"
-              stroke-width="1.65"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        `
+/* ==================================================================
+   LISTENING. From a hum to notes.
+   1. pitch(): YIN pitch tracking, 100 readings a second
+   2. tuning: people hum between the piano keys, so find how far off
+      the whole hum sits and take it out before naming any note
+   3. notes(): the most likely run of notes (Viterbi), so vibrato and
+      slides do not shatter one note into many
+   4. key(): which scale the tune lives in (Krumhansl profiles)
+   ================================================================== */
+const Ear = (() => {
+  const RATE = 16000, HOP = 160, WIN = 800, LOW = 65, HIGH = 1900, FPS = RATE / HOP;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), median = (a) => { const s = Float64Array.from(a).sort(); return s.length ? s[s.length >> 1] : 0; };
+  const toMidi = (f) => 69 + 12 * Math.log2(f / 440), toFreq = (m) => 440 * 2 ** ((m - 69) / 12);
+
+  /* any sample rate down to 16 kHz, averaging as it goes so nothing folds over */
+  function shrink(x, rate) {
+    if (rate === RATE) return x; const k = rate / RATE, n = Math.floor(x.length / k), out = new Float32Array(n), half = Math.max(1, k);
+    for (let i = 0; i < n; i++) { const c = i * k; let s = 0, w = 0; for (let j = Math.max(0, Math.ceil(c - half)); j <= Math.min(x.length - 1, c + half); j++) { const g = 1 - Math.abs(j - c) / (half + 1e-6); s += x[j] * g; w += g; } out[i] = w ? s / w : 0; }
+    return out;
+  }
+
+  /* one reading: how fast does this slice repeat? returns [frequency, doubt 0..1] */
+  const D = new Float32Array(Math.ceil(RATE / LOW) + 2);
+  function read(x, at, win = WIN) {
+    const top = Math.min(D.length - 1, x.length - at - win), min = Math.floor(RATE / HIGH); if (top < min + 2) return [0, 1];
+    let sum = 0, pick = -1, best = 1, bestAt = -1; D[0] = 1;
+    for (let lag = 1; lag <= top; lag++) {
+      let d = 0; for (let i = at, e = at + win; i < e; i++) { const v = x[i] - x[i + lag]; d += v * v; }
+      sum += d; D[lag] = sum > 0 ? d * lag / sum : 1;
+      if (lag > min && D[lag - 1] < 0.14 && D[lag] >= D[lag - 1]) { pick = lag - 1; break; }
+      if (lag >= min && D[lag] < best) { best = D[lag]; bestAt = lag; }
+    }
+    if (pick < 0) pick = bestAt; if (pick < 1) return [0, 1];
+    const a = D[pick - 1], b = D[pick], c = pick + 1 <= top && D[pick + 1] ? D[pick + 1] : b, q = a - 2 * b + c, shift = q > 1e-9 ? clamp(0.5 * (a - c) / q, -0.5, 0.5) : 0;
+    return [RATE / (pick + shift), clamp(b, 0, 1)];
+  }
+
+  async function pitch(samples, rate, onstep) {
+    const x = shrink(samples, rate); let mean = 0; for (const v of x) mean += v; mean /= x.length || 1;
+    let lo = 0; for (let i = 0; i < x.length; i++) { const v = x[i] - mean; lo += (v - lo) * 0.018; x[i] = v - lo; }              // rumble out (about 45 Hz)
+    const n = Math.max(0, Math.floor((x.length - WIN) / HOP)), midi = new Float32Array(n), doubt = new Float32Array(n), loud = new Float32Array(n);
+    for (let f = 0; f < n; f++) { let e = 0; for (let i = f * HOP, z = i + WIN; i < z; i++) e += x[i] * x[i]; loud[f] = Math.sqrt(e / WIN); }
+    const sorted = Float32Array.from(loud).sort(), peak = sorted[Math.floor(n * 0.97)] || 0, floor = sorted[Math.floor(n * 0.08)] || 0, gate = Math.max(0.001, peak * 0.07, Math.min(floor * 2.2, peak * 0.3));
+    for (let f = 0; f < n; f++) {
+      if (loud[f] > gate) { const [hz, d] = read(x, f * HOP); doubt[f] = d; midi[f] = hz && d < 0.38 ? toMidi(hz) : 0; } else doubt[f] = 1;
+      if (onstep && f % 120 === 119) await onstep(f / n);
+    }
+    /* a reading an octave away from everything around it is a slip, not a leap */
+    for (let f = 0; f < n; f++) {
+      if (!midi[f]) continue; const near = []; for (let j = Math.max(0, f - 14); j <= Math.min(n - 1, f + 14); j++) if (midi[j] && j !== f) near.push(midi[j]);
+      if (near.length < 6) continue; const m = median(near), off = midi[f] - m; if (Math.abs(Math.abs(off) - 12) < 1.2) midi[f] -= 12 * Math.sign(off); else if (Math.abs(Math.abs(off) - 19) < 1.2) midi[f] -= 19 * Math.sign(off);
+    }
+    const smooth = midi.slice(); for (let f = 2; f < n - 2; f++) if (midi[f]) { const w = [midi[f - 2], midi[f - 1], midi[f], midi[f + 1], midi[f + 2]].filter(Boolean); if (w.length > 2) smooth[f] = median(w); }
+    return { midi: smooth, loud, doubt, peak, gate, frames: n };
+  }
+
+  function notes(p) {
+    const { midi, loud, frames: n } = p, voiced = []; for (let f = 0; f < n; f++) if (midi[f]) voiced.push(f); if (voiced.length < 8) return { notes: [], tuning: 0 };
+    let lo = 127, hi = 0; voiced.forEach((f) => { lo = Math.min(lo, midi[f]); hi = Math.max(hi, midi[f]); });
+
+    /* tuning: steady frames vote for where the semitones sit */
+    let sx = 0, sy = 0; for (let i = 3; i < voiced.length - 3; i++) { const f = voiced[i]; if (!midi[f - 3] || !midi[f + 3]) continue; const slope = Math.abs(midi[f + 3] - midi[f - 3]); const w = Math.exp(-slope * 6); sx += w * Math.cos(midi[f] * 2 * Math.PI); sy += w * Math.sin(midi[f] * 2 * Math.PI); }
+    const tuning = Math.hypot(sx, sy) / voiced.length > 0.08 ? Math.atan2(sy, sx) / (2 * Math.PI) : 0;
+
+    /* stretches of voice, bridging gaps too short to be a breath */
+    const runs = []; voiced.forEach((f) => { const r = runs[runs.length - 1]; if (r && f - r[1] <= 4) r[1] = f; else runs.push([f, f]); });
+    const out = [];
+    runs.filter(([a, b]) => b - a >= 5).forEach(([a, b]) => {
+      const base = Math.floor(lo - tuning) - 1, S = Math.ceil(hi - tuning) + 1 - base + 1, T = b - a + 1, cost = new Float64Array(S), from = Array.from({ length: T }, () => new Int16Array(S)), SWITCH = 13;
+      let last = midi[a] || lo;
+      for (let t = 0; t < T; t++) {
+        const v = midi[a + t] ? (last = midi[a + t]) - tuning : last - tuning; let m = 0; for (let s = 1; s < S; s++) if (cost[s] < cost[m]) m = s; const jump = cost[m] + (t ? SWITCH : 0);
+        for (let s = 0; s < S; s++) { const d = v - (base + s), e = Math.min(6, d * d * 3.2); if (cost[s] <= jump) from[t][s] = s; else { from[t][s] = m; cost[s] = jump; } cost[s] += e; }
       }
-    ];
-
-    /**
-     * Application State Store
-     */
-    const state = {
-      currentView: 'studio',
-      theme: 'putty', // 'putty' | 'dark'
-      sfxEnabled: true,
-      selectedInstrumentIndex: 0,
-      exportFormat: 'MIDI', // 'MIDI' | 'WAV'
-      takeSource: 'Sample Hum', // 'Mic Take' | 'Uploaded File' | 'Sample Hum'
-      takeFileName: 'vocal_hum_sketch.wav',
-      takeDurationSec: 12,
-      rawAudioBuffer: null,
-      reviewWaveform: [], // 36 normalized heights (0.15 - 1.0)
-      melodyWaveform: [], // 42 normalized heights (0.18 - 1.0)
-      melodyNotes: [], // Array of { midi, start, duration, velocity }
-      // Recording state
-      isRecording: false,
-      mediaRecorder: null,
-      recordingChunks: [],
-      recordingStream: null,
-      recordingTimerId: null,
-      recordingMeterRaf: null,
-      recordingElapsedSec: 0,
-      // Processing state
-      processingTimerId: null,
-      // Playback state
-      isPlayingMelody: false,
-      playbackOffsetSec: 0,
-      playbackStartTimeCtx: 0,
-      playbackRafId: null,
-      activeOscillators: [],
-      isAuditioningRaw: false,
-      rawAuditionSource: null
-    };
-
-    // Shared Web Audio Context
-    let audioCtx = null;
-    function getAudioContext() {
-      if (!audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      return audioCtx;
-    }
-
-    /**
-     * Tactile Mechanical Switch Sound Effect (Web Audio API)
-     * Simulates Braun / Nakamichi micro-switch detent click.
-     */
-    function playMechClick(pitchMultiplier = 1.0) {
-      if (!state.sfxEnabled) return;
-      try {
-        const ctx = getAudioContext();
-        const now = ctx.currentTime;
-
-        // Short damped transient pulse
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(520 * pitchMultiplier, now);
-        osc.frequency.exponentialRampToValueAtTime(110 * pitchMultiplier, now + 0.022);
-
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.026);
-      } catch (e) {
-        // Ignore audio errors before user gesture
-      }
-    }
-
-    /**
-     * Header Controls: SFX Toggle & Shell Theme Toggle
-     */
-    function toggleSfx() {
-      state.sfxEnabled = !state.sfxEnabled;
-      const label = document.getElementById('sfx-label');
-      const led = document.getElementById('sfx-led');
-      label.textContent = state.sfxEnabled ? 'SFX ON' : 'SFX OFF';
-      led.style.backgroundColor = state.sfxEnabled ? '#C9332B' : '#7A756D';
-      if (state.sfxEnabled) playMechClick(1.25);
-    }
-
-    function toggleTheme() {
-      playMechClick(0.95);
-      state.theme = state.theme === 'putty' ? 'dark' : 'putty';
-      document.documentElement.setAttribute('data-theme', state.theme === 'dark' ? 'dark' : 'light');
-      document.getElementById('theme-label').textContent =
-        state.theme === 'dark' ? 'TYPE-IV DECK' : 'PUTTY SHELL';
-      document.getElementById('footer-session-spec').textContent =
-        state.theme === 'dark'
-          ? '44.1KHZ / 16-BIT PCM · TYPE-IV METAL DECK'
-          : '44.1KHZ / 16-BIT PCM · TYPE-I PUTTY SHELL';
-    }
-
-    /**
-     * Cassette Reel Spinner & Tape Counter Controller
-     */
-    function setTapeTransportActive(isSpinning) {
-      const leftSpool = document.getElementById('header-spool-left');
-      const rightSpool = document.getElementById('header-spool-right');
-      if (isSpinning) {
-        leftSpool.classList.add('reel-spinning');
-        rightSpool.classList.add('reel-spinning');
-      } else {
-        leftSpool.classList.remove('reel-spinning');
-        rightSpool.classList.remove('reel-spinning');
-      }
-    }
-
-    function updateTapeCounter(seconds) {
-      const clamped = Math.max(0, Math.floor(seconds));
-      const mins = String(Math.floor(clamped / 60)).padStart(2, '0');
-      const secs = String(clamped % 60).padStart(2, '0');
-      document.getElementById('tape-counter').textContent = `TAPE A · ${mins}:${secs}`;
-    }
-
-    function formatTimeMMSS(seconds) {
-      const clamped = Math.max(1, Math.round(seconds));
-      const mins = String(Math.floor(clamped / 60)).padStart(2, '0');
-      const secs = String(clamped % 60).padStart(2, '0');
-      return `${mins}:${secs}`;
-    }
-
-    /**
-     * Multi-View Router
-     */
-    const VIEW_IDS = [
-      'studio',
-      'upload-ready',
-      'instrument',
-      'review-take',
-      'processing',
-      'your-melody',
-      'export-preview',
-      'export-ready'
-    ];
-
-    function navigateTo(viewId, silent = false) {
-      if (!silent) playMechClick(1.0);
-
-      // Stop active playback or raw audition when leaving playback views
-      if (viewId !== 'your-melody' && state.isPlayingMelody) {
-        pauseMelodyPlayback();
-      }
-      if (viewId !== 'review-take' && state.isAuditioningRaw) {
-        stopAuditionRawTake();
-      }
-
-      state.currentView = viewId;
-
-      VIEW_IDS.forEach((id) => {
-        const el = document.getElementById(`view-${id}`);
-        if (!el) return;
-        if (id === viewId) {
-          el.classList.remove('hidden');
-          // Re-trigger subtle entrance animation
-          el.classList.remove('view-enter');
-          void el.offsetWidth;
-          el.classList.add('view-enter');
-        } else {
-          el.classList.add('hidden');
-        }
-      });
-
-      // Update Header Navigation Active Underline
-      document.querySelectorAll('.nav-link').forEach((link) => {
-        const target = link.getAttribute('data-nav');
-        if (
-          (target === 'studio' && viewId === 'studio') ||
-          (target === 'instrument' && viewId === 'instrument')
-        ) {
-          link.classList.add('active');
-        } else {
-          link.classList.remove('active');
-        }
-      });
-
-      // View-specific refresh hooks
-      if (viewId === 'instrument') renderInstrumentScreen();
-      if (viewId === 'review-take') renderReviewTakeScreen();
-      if (viewId === 'your-melody') renderYourMelodyScreen();
-      if (viewId === 'export-preview') renderExportPreviewScreen();
-      if (viewId === 'export-ready') renderExportReadyScreen();
-    }
-
-    function startNewMelody() {
-      playMechClick(0.9);
-      pauseMelodyPlayback();
-      stopAuditionRawTake();
-      if (state.isRecording) stopRecording(true);
-      if (state.processingTimerId) {
-        clearInterval(state.processingTimerId);
-        state.processingTimerId = null;
-      }
-      state.playbackOffsetSec = 0;
-      updateTapeCounter(0);
-      setTapeTransportActive(false);
-      navigateTo('studio', true);
-    }
-
-    /**
-     * Instrument Rendering & Cycling
-     */
-    function getActiveInstrument() {
-      return INSTRUMENTS[state.selectedInstrumentIndex];
-    }
-
-    function updateStudioInstrumentUI() {
-      const inst = getActiveInstrument();
-      document.getElementById('studio-instrument-svg').innerHTML = inst.svg;
-      document.getElementById('studio-instrument-label').textContent = inst.name.toLowerCase();
-      document.getElementById('studio-patch-num').textContent = state.selectedInstrumentIndex + 1;
-    }
-
-    function cycleInstrument(delta) {
-      playMechClick(delta > 0 ? 1.15 : 0.92);
-      const len = INSTRUMENTS.length;
-      state.selectedInstrumentIndex = (state.selectedInstrumentIndex + delta + len) % len;
-      updateStudioInstrumentUI();
-    }
-
-    function renderInstrumentScreen() {
-      const inst = getActiveInstrument();
-      document.getElementById('inst-view-title').textContent = inst.name;
-      document.getElementById('inst-view-subtitle').textContent = inst.subtitle;
-      document.getElementById('inst-view-svg').innerHTML = inst.svg;
-      document.getElementById('inst-walkthrough-name').textContent = inst.name.toLowerCase();
-      document.getElementById('use-instrument-btn').textContent = `Use ${inst.name}`;
-
-      const pillContainer = document.getElementById('instrument-selector-pills');
-      pillContainer.innerHTML = '';
-
-      INSTRUMENTS.forEach((item, idx) => {
-        const isSelected = idx === state.selectedInstrumentIndex;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `tactile-btn px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors ${
-          isSelected ? 'bg-vermilion text-[#121212]' : 'bg-stone'
-        }`;
-        btn.textContent = item.name;
-        btn.onclick = () => {
-          playMechClick(1.08);
-          state.selectedInstrumentIndex = idx;
-          updateStudioInstrumentUI();
-          renderInstrumentScreen();
-        };
-        pillContainer.appendChild(btn);
-      });
-    }
-
-    function confirmInstrumentSelection() {
-      updateStudioInstrumentUI();
-      // If a take is already loaded, return to Review Take; otherwise return to Studio
-      if (state.rawAudioBuffer) {
-        navigateTo('review-take');
-      } else {
-        navigateTo('studio');
-      }
-    }
-
-    function auditionCurrentInstrument() {
-      playMechClick(1.1);
-      const ctx = getAudioContext();
-      const inst = getActiveInstrument();
-      const notes = [62, 66, 69, 74]; // Warm D major9 arpeggio
-      notes.forEach((midi, i) => {
-        scheduleInstrumentNote(ctx, inst, midi, ctx.currentTime + i * 0.22, 0.35, 0.22);
-      });
-    }
-
-    /**
-     * Studio Status Banner Helpers (Clean replacement for alert())
-     */
-    function showStudioBanner(message) {
-      const banner = document.getElementById('studio-status-banner');
-      document.getElementById('studio-status-text').textContent = message;
-      banner.classList.remove('hidden');
-    }
-
-    function hideStudioBanner() {
-      document.getElementById('studio-status-banner').classList.add('hidden');
-    }
-
-    /**
-     * File Upload & Drag-and-Drop Pipeline
-     */
-    function triggerFileInput(event) {
-      if (event.target.closest('button')) return;
-      playMechClick(1.05);
-      document.getElementById('audio-file-input').click();
-    }
-
-    function handleDragOver(event) {
-      event.preventDefault();
-      document.getElementById('upload-dropzone').classList.add('drop-active');
-    }
-
-    function handleDragLeave(event) {
-      event.preventDefault();
-      document.getElementById('upload-dropzone').classList.remove('drop-active');
-    }
-
-    function handleFileDrop(event) {
-      event.preventDefault();
-      document.getElementById('upload-dropzone').classList.remove('drop-active');
-      const file = event.dataTransfer?.files?.[0];
-      if (file) {
-        processUploadedAudioFile(file);
-      }
-    }
-
-    function handleFileSelected(event) {
-      const file = event.target.files?.[0];
-      if (file) {
-        processUploadedAudioFile(file);
-      }
-      event.target.value = '';
-    }
-
-    async function processUploadedAudioFile(file) {
-      playMechClick(1.15);
-      try {
-        const ctx = getAudioContext();
-        const arrayBuffer = await file.arrayBuffer();
-        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-
-        state.takeSource = 'Uploaded File';
-        state.takeFileName = file.name;
-        state.takeDurationSec = Math.min(12, Math.max(4, Math.round(audioBuffer.duration)));
-        state.rawAudioBuffer = audioBuffer;
-        state.reviewWaveform = extractWaveformPeaks(audioBuffer, 36);
-        state.melodyNotes = extractMelodyFromBuffer(audioBuffer, state.takeDurationSec);
-        state.melodyWaveform = buildMelodyWaveformFromNotes(state.melodyNotes, 42);
-
-        document.getElementById('uploaded-file-badge').textContent =
-          `${file.name} · ${formatTimeMMSS(state.takeDurationSec)}`;
-        updateTapeCounter(state.takeDurationSec);
-        navigateTo('upload-ready', true);
-      } catch (err) {
-        // Fallback if browser cannot decode exotic codec
-        await loadSampleHum('upload', file.name);
-      }
-    }
-
-    /**
-     * Synthesizes a realistic vocal hum AudioBuffer so sample/fallback takes
-     * have genuine audio playback, waveform analysis, and pitch contours.
-     */
-    async function synthesizeVocalHumBuffer(durationSec = 12) {
-      const sampleRate = 44100;
-      const length = sampleRate * durationSec;
-      const offline = new OfflineAudioContext(1, length, sampleRate);
-
-      // Lyrical vocal hum motif in D Major / Dorian warmth
-      const humPhrases = [
-        { freq: 146.83, t: 0.2, d: 1.1 },  // D3
-        { freq: 164.81, t: 1.4, d: 0.9 },  // E3
-        { freq: 185.00, t: 2.4, d: 1.3 },  // F#3
-        { freq: 220.00, t: 3.9, d: 1.5 },  // A3
-        { freq: 196.00, t: 5.7, d: 1.0 },  // G3
-        { freq: 185.00, t: 6.8, d: 1.1 },  // F#3
-        { freq: 164.81, t: 8.1, d: 1.2 },  // E3
-        { freq: 146.83, t: 9.5, d: 2.0 }   // D3
-      ];
-
-      humPhrases.forEach((p) => {
-        const osc = offline.createOscillator();
-        const filter = offline.createBiquadFilter();
-        const gain = offline.createGain();
-
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(p.freq, p.t);
-        // Subtle natural vocal pitch slide
-        osc.frequency.linearRampToValueAtTime(p.freq * 1.012, p.t + p.d * 0.5);
-        osc.frequency.linearRampToValueAtTime(p.freq * 0.995, p.t + p.d);
-
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(460, p.t); // Closed-mouth "mmm" vocal formant
-
-        gain.gain.setValueAtTime(0.0001, p.t);
-        gain.gain.linearRampToValueAtTime(0.28, p.t + 0.14);
-        gain.gain.setValueAtTime(0.24, p.t + p.d - 0.18);
-        gain.gain.exponentialRampToValueAtTime(0.0001, p.t + p.d);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(offline.destination);
-        osc.start(p.t);
-        osc.stop(p.t + p.d + 0.02);
-      });
-
-      return await offline.startRendering();
-    }
-
-    async function loadSampleHum(targetFlow = 'upload', customFileName = 'vocal_hum_take_01.wav') {
-      playMechClick(1.1);
-      const buffer = await synthesizeVocalHumBuffer(12);
-      state.takeSource = targetFlow === 'upload' ? 'Uploaded File' : 'Sample Hum';
-      state.takeFileName = customFileName;
-      state.takeDurationSec = 12;
-      state.rawAudioBuffer = buffer;
-      state.reviewWaveform = extractWaveformPeaks(buffer, 36);
-      state.melodyNotes = extractMelodyFromBuffer(buffer, 12);
-      state.melodyWaveform = buildMelodyWaveformFromNotes(state.melodyNotes, 42);
-
-      updateTapeCounter(12);
-
-      if (targetFlow === 'upload') {
-        document.getElementById('uploaded-file-badge').textContent = `${customFileName} · 00:12`;
-        navigateTo('upload-ready', true);
-      } else if (targetFlow === 'create') {
-        navigateTo('review-take', true);
-      } else {
-        navigateTo('review-take', true);
-      }
-    }
-
-    /**
-     * Center "create!" Button Handler
-     */
-    function handleStudioCreate() {
-      playMechClick(1.2);
-      if (state.rawAudioBuffer) {
-        startWeavingProcess();
-      } else {
-        loadSampleHum('create', 'studio_hum_idea.wav');
-      }
-    }
-
-    /**
-     * Live Microphone Recording (with graceful automatic fallback)
-     */
-    function handleRecordCardClick() {
-      if (state.isRecording) return;
-      startLiveRecording();
-    }
-
-    async function startLiveRecording() {
-      playMechClick(1.15);
-      hideStudioBanner();
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showStudioBanner('Microphone API unavailable in this browser — loaded studio hum take.');
-        await loadSampleHum('mic', 'studio_mic_fallback.wav');
-        return;
-      }
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const ctx = getAudioContext();
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-
-        state.recordingStream = stream;
-        state.recordingChunks = [];
-        state.isRecording = true;
-        state.recordingElapsedSec = 0;
-
-        // UI Switch to Active Recording Mode
-        document.getElementById('record-idle-state').classList.add('hidden');
-        document.getElementById('record-active-state').classList.remove('hidden');
-        document.getElementById('record-active-state').classList.add('flex');
-        document.getElementById('rec-live-badge').classList.remove('hidden');
-        document.getElementById('record-footer-hint').textContent = 'RECORDING IN PROGRESS';
-        setTapeTransportActive(true);
-
-        // Build 16 live meter bars
-        const meterEl = document.getElementById('live-mic-meter');
-        meterEl.innerHTML = '';
-        for (let i = 0; i < 16; i++) {
-          const bar = document.createElement('div');
-          bar.className = 'w-1.5 rounded-full bg-[#C9332B] transition-all duration-75';
-          bar.style.height = '14%';
-          meterEl.appendChild(bar);
-        }
-
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
-        const updateMeter = () => {
-          if (!state.isRecording) return;
-          analyser.getByteFrequencyData(dataArray);
-          const bars = meterEl.children;
-          for (let i = 0; i < bars.length; i++) {
-            const val = dataArray[i] || 0;
-            const pct = Math.max(14, Math.min(96, (val / 255) * 100));
-            bars[i].style.height = `${pct}%`;
-          }
-          state.recordingMeterRaf = requestAnimationFrame(updateMeter);
-        };
-        updateMeter();
-
-        const mediaRecorder = new MediaRecorder(stream);
-        state.mediaRecorder = mediaRecorder;
-
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) {
-            state.recordingChunks.push(e.data);
-          }
-        };
-
-        mediaRecorder.onstop = async () => {
-          cleanupRecordingUI();
-          if (state.recordingChunks.length === 0) return;
-
-          const blob = new Blob(state.recordingChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-          try {
-            const arrBuf = await blob.arrayBuffer();
-            const decoded = await ctx.decodeAudioData(arrBuf);
-            state.takeSource = 'Mic Take';
-            state.takeFileName = 'mic_take.webm';
-            state.takeDurationSec = Math.max(3, Math.min(12, Math.round(decoded.duration)));
-            state.rawAudioBuffer = decoded;
-            state.reviewWaveform = extractWaveformPeaks(decoded, 36);
-            state.melodyNotes = extractMelodyFromBuffer(decoded, state.takeDurationSec);
-            state.melodyWaveform = buildMelodyWaveformFromNotes(state.melodyNotes, 42);
-            updateTapeCounter(state.takeDurationSec);
-            navigateTo('review-take', true);
-          } catch (decodeErr) {
-            await loadSampleHum('mic', 'mic_take.wav');
-          }
-        };
-
-        mediaRecorder.start(100);
-
-        // 1-second timer up to 12 seconds max
-        state.recordingTimerId = setInterval(() => {
-          state.recordingElapsedSec += 1;
-          const secStr = String(state.recordingElapsedSec).padStart(2, '0');
-          document.getElementById('rec-timer-text').textContent = `00:${secStr} / 00:12`;
-          updateTapeCounter(state.recordingElapsedSec);
-          if (state.recordingElapsedSec >= 12) {
-            stopRecording();
-          }
-        }, 1000);
-      } catch (err) {
-        // Permission denied or no mic hardware -> seamless fallback
-        cleanupRecordingUI();
-        showStudioBanner('Microphone access not granted — loaded studio vocal hum take instead.');
-        await loadSampleHum('mic', 'studio_hum_take.wav');
-      }
-    }
-
-    function stopRecording(discard = false) {
-      if (!state.isRecording) return;
-      playMechClick(0.95);
-      state.isRecording = false;
-      if (discard) state.recordingChunks = [];
-      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
-        state.mediaRecorder.stop();
-      }
-      if (state.recordingStream) {
-        state.recordingStream.getTracks().forEach((t) => t.stop());
-        state.recordingStream = null;
-      }
-    }
-
-    function cleanupRecordingUI() {
-      state.isRecording = false;
-      if (state.recordingTimerId) {
-        clearInterval(state.recordingTimerId);
-        state.recordingTimerId = null;
-      }
-      if (state.recordingMeterRaf) {
-        cancelAnimationFrame(state.recordingMeterRaf);
-        state.recordingMeterRaf = null;
-      }
-      setTapeTransportActive(false);
-      document.getElementById('record-idle-state').classList.remove('hidden');
-      document.getElementById('record-active-state').classList.add('hidden');
-      document.getElementById('record-active-state').classList.remove('flex');
-      document.getElementById('rec-live-badge').classList.add('hidden');
-      document.getElementById('rec-timer-text').textContent = '00:00 / 00:12';
-      document.getElementById('record-footer-hint').textContent = 'TAP TO CAPTURE TAKE';
-    }
-
-    function handleRecordAgain() {
-      playMechClick(0.95);
-      stopAuditionRawTake();
-      navigateTo('studio', true);
-    }
-
-    /**
-     * Audio Analysis & Melodic Contour Extraction
-     */
-    function extractWaveformPeaks(audioBuffer, barCount) {
-      const channel = audioBuffer.getChannelData(0);
-      const blockSize = Math.floor(channel.length / barCount);
-      const peaks = [];
-      let maxPeak = 0.001;
-
-      for (let i = 0; i < barCount; i++) {
-        let sum = 0;
-        const start = i * blockSize;
-        for (let j = 0; j < blockSize; j += 8) {
-          const val = Math.abs(channel[start + j] || 0);
-          sum += val * val;
-        }
-        const rms = Math.sqrt(sum / Math.max(1, blockSize / 8));
-        peaks.push(rms);
-        if (rms > maxPeak) maxPeak = rms;
-      }
-
-      // Normalize with tapered ends for sleek cassette waveform silhouette
-      return peaks.map((p, idx) => {
-        const norm = p / maxPeak;
-        const edgeEnvelope = Math.sin((idx / (barCount - 1)) * Math.PI) * 0.25 + 0.75;
-        return Math.max(0.14, Math.min(1.0, norm * edgeEnvelope));
-      });
-    }
-
-    /**
-     * Extracts pitch contour from user audio via zero-crossing / autocorrelation
-     * and quantizes to an expressive D Major Pentatonic / Lydian scale.
-     */
-    function extractMelodyFromBuffer(audioBuffer, totalDurationSec) {
-      const channel = audioBuffer.getChannelData(0);
-      const sampleRate = audioBuffer.sampleRate;
-      const sliceCount = 16;
-      const sliceSamples = Math.floor(channel.length / sliceCount);
-      const stepDuration = totalDurationSec / sliceCount;
-
-      // Expressive D Major / Pentatonic MIDI pool (D4 to A5)
-      const scalePool = [62, 64, 66, 69, 71, 74, 76, 78, 81];
-      const fallbackMotif = [62, 66, 69, 71, 74, 71, 69, 66, 64, 69, 71, 74, 76, 74, 69, 62];
-      const notes = [];
-
-      for (let s = 0; s < sliceCount; s++) {
-        const offset = s * sliceSamples;
-        let energy = 0;
-        let crossings = 0;
-
-        for (let i = 1; i < Math.min(sliceSamples, 4096); i++) {
-          const prev = channel[offset + i - 1] || 0;
-          const curr = channel[offset + i] || 0;
-          energy += curr * curr;
-          if ((prev < 0 && curr >= 0) || (prev >= 0 && curr < 0)) {
-            crossings++;
-          }
-        }
-
-        const rms = Math.sqrt(energy / 4096);
-        let midiNote = fallbackMotif[s % fallbackMotif.length];
-
-        if (rms > 0.015 && crossings > 4) {
-          const estFreq = (crossings * sampleRate) / (2 * 4096);
-          if (estFreq > 75 && estFreq < 900) {
-            const rawMidi = Math.round(69 + 12 * Math.log2(estFreq / 440)) + 12;
-            // Snap to nearest musical scale degree
-            midiNote = scalePool.reduce((prev, curr) =>
-              Math.abs(curr - rawMidi) < Math.abs(prev - rawMidi) ? curr : prev
-            );
-          }
-        }
-
-        // Merge consecutive identical pitches into expressive sustained phrasing
-        const prevNote = notes[notes.length - 1];
-        if (prevNote && prevNote.midi === midiNote && prevNote.duration < stepDuration * 2.2) {
-          prevNote.duration += stepDuration * 0.96;
-        } else {
-          notes.push({
-            midi: midiNote,
-            start: s * stepDuration,
-            duration: stepDuration * 0.92,
-            velocity: Math.min(0.95, Math.max(0.58, 0.55 + rms * 2.5))
-          });
-        }
-      }
-
-      return notes;
-    }
-
-    function buildMelodyWaveformFromNotes(notes, barCount) {
-      const totalDur = state.takeDurationSec || 12;
-      const bars = [];
-      for (let i = 0; i < barCount; i++) {
-        const t = (i / barCount) * totalDur;
-        const activeNote = notes.find((n) => t >= n.start && t <= n.start + n.duration);
-        const taper = Math.sin((i / (barCount - 1)) * Math.PI) * 0.35 + 0.65;
-        if (activeNote) {
-          const pitchFactor = ((activeNote.midi - 60) / 24) * 0.45 + 0.55;
-          bars.push(Math.max(0.18, Math.min(1.0, activeNote.velocity * pitchFactor * taper)));
-        } else {
-          bars.push(Math.max(0.14, 0.22 * taper));
-        }
-      }
-      return bars;
-    }
-
-    /**
-     * View 4: Review Your Take Renderer & Raw Audition
-     */
-    function renderReviewTakeScreen() {
-      const inst = getActiveInstrument();
-      document.getElementById('review-source-tag').textContent = state.takeSource.toUpperCase();
-      document.getElementById('review-duration').textContent = formatTimeMMSS(state.takeDurationSec);
-      document.getElementById('review-instrument-label').textContent = inst.name;
-
-      const container = document.getElementById('review-waveform-bars');
-      container.innerHTML = '';
-
-      const peaks = state.reviewWaveform.length
-        ? state.reviewWaveform
-        : Array.from({ length: 36 }, (_, i) => 0.2 + Math.abs(Math.sin(i * 0.38)) * 0.72);
-
-      peaks.forEach((amp) => {
-        const bar = document.createElement('div');
-        bar.className = 'w-1 sm:w-1.5 rounded-full bg-[#121212] transition-all duration-150';
-        bar.style.height = `${Math.round(amp * 100)}%`;
-        container.appendChild(bar);
-      });
-    }
-
-    function toggleAuditionRawTake() {
-      playMechClick(1.05);
-      if (state.isAuditioningRaw) {
-        stopAuditionRawTake();
-        return;
-      }
-      if (!state.rawAudioBuffer) return;
-
-      const ctx = getAudioContext();
-      const src = ctx.createBufferSource();
-      src.buffer = state.rawAudioBuffer;
-      src.connect(ctx.destination);
-
-      state.isAuditioningRaw = true;
-      state.rawAuditionSource = src;
-      setTapeTransportActive(true);
-      document.getElementById('raw-audition-pill').textContent = 'PLAYING RAW TAKE...';
-
-      src.onended = () => {
-        stopAuditionRawTake();
-      };
-      src.start(0, 0, Math.min(state.takeDurationSec, state.rawAudioBuffer.duration));
-    }
-
-    function stopAuditionRawTake() {
-      if (state.rawAuditionSource) {
-        try {
-          state.rawAuditionSource.stop();
-        } catch (e) {}
-        state.rawAuditionSource = null;
-      }
-      state.isAuditioningRaw = false;
-      setTapeTransportActive(false);
-      const pill = document.getElementById('raw-audition-pill');
-      if (pill) pill.textContent = 'CLICK TO AUDITION';
-    }
-
-    /**
-     * View 5: Processing / Weaving Animation Sequence
-     */
-    function startWeavingProcess() {
-      playMechClick(1.18);
-      navigateTo('processing', true);
-
-      const inst = getActiveInstrument();
-      document.getElementById('proc-inst-label').textContent = inst.name;
-      document.getElementById('proc-step-3-text').textContent = `Rendering your ${inst.name.toLowerCase()}...`;
-
-      const step1 = document.getElementById('proc-step-1');
-      const step2 = document.getElementById('proc-step-2');
-      const step3 = document.getElementById('proc-step-3');
-      const bar = document.getElementById('processing-progress-bar');
-
-      step1.style.opacity = '0.35';
-      step2.style.opacity = '0.35';
-      step3.style.opacity = '0.35';
-      bar.style.width = '0%';
-      setTapeTransportActive(true);
-
-      let progress = 0;
-      if (state.processingTimerId) clearInterval(state.processingTimerId);
-
-      state.processingTimerId = setInterval(() => {
-        progress += 2.5;
-        bar.style.width = `${Math.min(100, progress)}%`;
-
-        if (progress >= 15) step1.style.opacity = '1';
-        if (progress >= 48) step2.style.opacity = '1';
-        if (progress >= 78) step3.style.opacity = '1';
-
-        if (progress >= 100) {
-          clearInterval(state.processingTimerId);
-          state.processingTimerId = null;
-          setTapeTransportActive(false);
-          state.playbackOffsetSec = 0;
-          navigateTo('your-melody', true);
-        }
-      }, 55);
-    }
-
-    function cancelWeaving() {
-      playMechClick(0.88);
-      if (state.processingTimerId) {
-        clearInterval(state.processingTimerId);
-        state.processingTimerId = null;
-      }
-      setTapeTransportActive(false);
-      navigateTo('review-take', true);
-    }
-
-    /**
-     * View 6: Your Melody & Real-Time Web Audio Synthesizer Playback
-     */
-    function renderYourMelodyScreen() {
-      const inst = getActiveInstrument();
-      document.getElementById('melody-card-instrument').textContent = inst.name;
-
-      const container = document.getElementById('melody-waveform-bars');
-      container.innerHTML = '';
-
-      const barsData = state.melodyWaveform.length
-        ? state.melodyWaveform
-        : Array.from({ length: 42 }, (_, i) => 0.22 + Math.abs(Math.sin(i * 0.32)) * 0.72);
-
-      barsData.forEach((amp) => {
-        const bar = document.createElement('div');
-        bar.className = 'wave-bar w-1 sm:w-1.5 rounded-full bg-[#C9332B]';
-        bar.style.height = `${Math.round(amp * 100)}%`;
-        container.appendChild(bar);
-      });
-
-      updateMelodyVisualProgress(state.playbackOffsetSec / (state.takeDurationSec || 12));
-    }
-
-    function midiToFreq(midi) {
-      return 440 * Math.pow(2, (midi - 69) / 12);
-    }
-
-    /**
-     * Schedules a single expressive note on an AudioContext / OfflineAudioContext
-     * tailored to the selected instrument's acoustic profile.
-     */
-    function scheduleInstrumentNote(ctx, inst, midi, startTime, duration, velocity = 0.75) {
-      const freq = midiToFreq(midi);
-
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const envGain = ctx.createGain();
-
-      osc1.type = inst.waveType;
-      osc2.type = inst.subWave;
-
-      osc1.frequency.setValueAtTime(freq, startTime);
-      osc2.frequency.setValueAtTime(freq * 1.003, startTime); // Warm analog tape chorus detune
-
-      // Expressive vibrato LFO
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.setValueAtTime(inst.vibratoRate, startTime);
-      lfoGain.gain.setValueAtTime(inst.vibratoDepth, startTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(osc1.frequency);
-
-      // Warm resonant filter envelope
-      filter.type = 'lowpass';
-      filter.Q.setValueAtTime(inst.filterQ, startTime);
-      filter.frequency.setValueAtTime(inst.filterFreq * 0.45, startTime);
-      filter.frequency.exponentialRampToValueAtTime(inst.filterFreq, startTime + inst.attack + 0.04);
-      filter.frequency.exponentialRampToValueAtTime(
-        Math.max(260, inst.filterFreq * 0.55),
-        startTime + duration + inst.release
-      );
-
-      const peakGain = 0.22 * velocity;
-      envGain.gain.setValueAtTime(0.0001, startTime);
-      envGain.gain.linearRampToValueAtTime(peakGain, startTime + inst.attack);
-      envGain.gain.setValueAtTime(peakGain * 0.85, Math.max(startTime + inst.attack, startTime + duration - 0.04));
-      envGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + inst.release);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(envGain);
-      envGain.connect(ctx.destination);
-
-      osc1.start(startTime);
-      osc2.start(startTime);
-      lfo.start(startTime);
-
-      const stopTime = startTime + duration + inst.release + 0.03;
-      osc1.stop(stopTime);
-      osc2.stop(stopTime);
-      lfo.stop(stopTime);
-
-      return [osc1, osc2, lfo];
-    }
-
-    function toggleMelodyPlayback() {
-      playMechClick(1.1);
-      if (state.isPlayingMelody) {
-        pauseMelodyPlayback();
-      } else {
-        startMelodyPlayback();
-      }
-    }
-
-    function startMelodyPlayback() {
-      const ctx = getAudioContext();
-      const inst = getActiveInstrument();
-      const totalDur = state.takeDurationSec || 12;
-
-      if (state.playbackOffsetSec >= totalDur - 0.15) {
-        state.playbackOffsetSec = 0;
-      }
-
-      state.isPlayingMelody = true;
-      state.playbackStartTimeCtx = ctx.currentTime - state.playbackOffsetSec;
-      state.activeOscillators = [];
-
-      document.getElementById('play-preview-btn').textContent = 'Pause preview';
-      document.getElementById('playback-status-caption').textContent =
-        `Playing ${inst.name} arrangement · Click waveform to scrub.`;
-      setTapeTransportActive(true);
-
-      // Schedule all notes from current offset forward
-      state.melodyNotes.forEach((note) => {
-        const noteEnd = note.start + note.duration;
-        if (noteEnd > state.playbackOffsetSec) {
-          const relStart = Math.max(0, note.start - state.playbackOffsetSec);
-          const adjDur = Math.max(0.12, noteEnd - Math.max(note.start, state.playbackOffsetSec));
-          const nodes = scheduleInstrumentNote(
-            ctx,
-            inst,
-            note.midi,
-            ctx.currentTime + relStart,
-            adjDur,
-            note.velocity
-          );
-          state.activeOscillators.push(...nodes);
-        }
-      });
-
-      const tick = () => {
-        if (!state.isPlayingMelody) return;
-        const elapsed = ctx.currentTime - state.playbackStartTimeCtx;
-        state.playbackOffsetSec = Math.min(totalDur, elapsed);
-
-        updateTapeCounter(state.playbackOffsetSec);
-        updateMelodyVisualProgress(state.playbackOffsetSec / totalDur);
-
-        if (elapsed >= totalDur) {
-          pauseMelodyPlayback(true);
-          return;
-        }
-        state.playbackRafId = requestAnimationFrame(tick);
-      };
-
-      state.playbackRafId = requestAnimationFrame(tick);
-    }
-
-    function pauseMelodyPlayback(finished = false) {
-      state.isPlayingMelody = false;
-      if (state.playbackRafId) {
-        cancelAnimationFrame(state.playbackRafId);
-        state.playbackRafId = null;
-      }
-
-      state.activeOscillators.forEach((node) => {
-        try {
-          node.stop();
-        } catch (e) {}
-      });
-      state.activeOscillators = [];
-
-      setTapeTransportActive(false);
-      const btn = document.getElementById('play-preview-btn');
-      if (btn) btn.textContent = 'Play preview';
-
-      if (finished) {
-        state.playbackOffsetSec = 0;
-        updateMelodyVisualProgress(0);
-        updateTapeCounter(state.takeDurationSec);
-        const cap = document.getElementById('playback-status-caption');
-        if (cap) cap.textContent = 'Playback finished · Ready to replay or export.';
-      }
-    }
-
-    /**
-     * Updates the 42 waveform bars from Vermilion (#C9332B) to Cream LED (#F2EFE9)
-     * in sync with the horizontal red progress bar (matching Screenshot 3 right panel).
-     */
-    function updateMelodyVisualProgress(ratio) {
-      const clamped = Math.max(0, Math.min(1, ratio));
-      const progressLine = document.getElementById('melody-progress-line');
-      if (progressLine) {
-        progressLine.style.width = `${(clamped * 100).toFixed(2)}%`;
-      }
-
-      const bars = document.getElementById('melody-waveform-bars')?.children;
-      if (!bars || bars.length === 0) return;
-
-      const playedCount = Math.floor(clamped * bars.length);
-      for (let i = 0; i < bars.length; i++) {
-        bars[i].style.backgroundColor = i < playedCount ? '#F2EFE9' : '#C9332B';
-      }
-    }
-
-    function seekMelodyWaveform(event) {
-      playMechClick(1.0);
-      const rect = event.currentTarget.getBoundingClientRect();
-      const clickRatio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-      const wasPlaying = state.isPlayingMelody;
-
-      if (wasPlaying) pauseMelodyPlayback();
-      state.playbackOffsetSec = clickRatio * (state.takeDurationSec || 12);
-      updateMelodyVisualProgress(clickRatio);
-      updateTapeCounter(state.playbackOffsetSec);
-
-      if (wasPlaying) startMelodyPlayback();
-    }
-
-    function goToExportPreview() {
-      pauseMelodyPlayback();
-      navigateTo('export-preview');
-    }
-
-    /**
-     * View 7 & 8: Export Preview & Real Binary MIDI / WAV File Generators
-     */
-    function renderExportPreviewScreen() {
-      selectExportFormat(state.exportFormat, true);
-    }
-
-    function selectExportFormat(fmt, silent = false) {
-      if (!silent) playMechClick(1.08);
-      state.exportFormat = fmt;
-
-      const midiCard = document.getElementById('format-card-midi');
-      const wavCard = document.getElementById('format-card-wav');
-      const readout = document.getElementById('selected-format-readout');
-
-      if (fmt === 'MIDI') {
-        midiCard.className = 'tactile-module tactile-module-interactive bg-vermilion-static rounded-[24px] p-6 sm:p-7 text-left transition-colors';
-        wavCard.className = 'tactile-module tactile-module-interactive bg-stone rounded-[24px] p-6 sm:p-7 text-left transition-colors';
-      } else {
-        midiCard.className = 'tactile-module tactile-module-interactive bg-stone rounded-[24px] p-6 sm:p-7 text-left transition-colors';
-        wavCard.className = 'tactile-module tactile-module-interactive bg-vermilion-static rounded-[24px] p-6 sm:p-7 text-left transition-colors';
-      }
-
-      readout.textContent = fmt;
-    }
-
-    function renderExportReadyScreen() {
-      const inst = getActiveInstrument();
-      document.getElementById('export-summary-instrument').textContent = inst.name;
-      document.getElementById('export-summary-format').textContent = state.exportFormat;
-      document.getElementById('download-btn-label').textContent =
-        state.exportFormat === 'MIDI' ? 'Download .MID' : 'Download .WAV';
-      document.getElementById('export-download-feedback').textContent =
-        `Ready to export ${inst.name} session master as ${state.exportFormat}.`;
-    }
-
-    async function downloadExportedFile() {
-      playMechClick(1.2);
-      const inst = getActiveInstrument();
-      const safeName = inst.name.replace(/\s+/g, '_');
-
-      if (state.exportFormat === 'MIDI') {
-        const midiBytes = buildStandardMidiFile(state.melodyNotes, inst.gmProgram);
-        const blob = new Blob([midiBytes], { type: 'audio/midi' });
-        triggerBlobDownload(blob, `TuneWeaver_${safeName}_Melody.mid`);
-        document.getElementById('export-download-feedback').textContent =
-          `Saved TuneWeaver_${safeName}_Melody.mid (${midiBytes.length} bytes · SMF Format 0).`;
-      } else {
-        document.getElementById('download-btn-label').textContent = 'Rendering WAV...';
-        const wavBlob = await renderMelodyToWavBlob(state.melodyNotes, inst, state.takeDurationSec || 12);
-        triggerBlobDownload(wavBlob, `TuneWeaver_${safeName}_Melody.wav`);
-        document.getElementById('download-btn-label').textContent = 'Download .WAV';
-        document.getElementById('export-download-feedback').textContent =
-          `Saved TuneWeaver_${safeName}_Melody.wav (${Math.round(wavBlob.size / 1024)} KB · 44.1kHz 16-bit PCM).`;
-      }
-    }
-
-    function triggerBlobDownload(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-    }
-
-    /**
-     * Generates a 100% standards-compliant binary Standard MIDI File (.mid Format 0)
-     */
-    function buildStandardMidiFile(notes, gmProgram = 65) {
-      const tpq = 480; // Ticks per quarter note at 120 BPM (1 sec = 960 ticks)
-      const ticksPerSec = 960;
-
-      function encodeVarLen(value) {
-        let buffer = [value & 0x7f];
-        while ((value >>= 7) > 0) {
-          buffer.unshift((value & 0x7f) | 0x80);
-        }
-        return buffer;
-      }
-
-      const events = [];
-      // Program Change on Channel 0
-      events.push({ tick: 0, bytes: [0xc0, gmProgram & 0x7f] });
-
-      notes.forEach((n) => {
-        const onTick = Math.round(n.start * ticksPerSec);
-        const offTick = Math.round((n.start + n.duration) * ticksPerSec);
-        const vel = Math.round((n.velocity || 0.75) * 127);
-        events.push({ tick: onTick, bytes: [0x90, n.midi & 0x7f, vel & 0x7f] });
-        events.push({ tick: offTick, bytes: [0x80, n.midi & 0x7f, 0x00] });
-      });
-
-      events.sort((a, b) => a.tick - b.tick);
-
-      const trackBytes = [
-        // Set Tempo meta event: 500,000 microseconds/quarter = 120 BPM
-        0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20
-      ];
-
-      let lastTick = 0;
-      events.forEach((ev) => {
-        const delta = Math.max(0, ev.tick - lastTick);
-        lastTick = ev.tick;
-        trackBytes.push(...encodeVarLen(delta), ...ev.bytes);
-      });
-
-      // End of Track meta event
-      trackBytes.push(0x00, 0xff, 0x2f, 0x00);
-
-      const trackLen = trackBytes.length;
-      const header = [
-        0x4d, 0x54, 0x68, 0x64, // "MThd"
-        0x00, 0x00, 0x00, 0x06, // Header length = 6
-        0x00, 0x00,             // Format 0
-        0x00, 0x01,             // 1 track
-        (tpq >> 8) & 0xff, tpq & 0xff
-      ];
-
-      const trackHeader = [
-        0x4d, 0x54, 0x72, 0x6b, // "MTrk"
-        (trackLen >> 24) & 0xff,
-        (trackLen >> 16) & 0xff,
-        (trackLen >> 8) & 0xff,
-        trackLen & 0xff
-      ];
-
-      return new Uint8Array([...header, ...trackHeader, ...trackBytes]);
-    }
-
-    /**
-     * Renders the synthesized instrument melody offline to a 44.1kHz 16-bit PCM WAV Blob
-     */
-    async function renderMelodyToWavBlob(notes, inst, durationSec) {
-      const sampleRate = 44100;
-      const totalSamples = Math.ceil(sampleRate * (durationSec + 0.5));
-      const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
-
-      notes.forEach((note) => {
-        scheduleInstrumentNote(offline, inst, note.midi, note.start, note.duration, note.velocity);
-      });
-
-      const renderedBuffer = await offline.startRendering();
-      const numChannels = renderedBuffer.numberOfChannels;
-      const length = renderedBuffer.length * numChannels * 2;
-      const buffer = new ArrayBuffer(44 + length);
-      const view = new DataView(buffer);
-
-      function writeString(offset, str) {
-        for (let i = 0; i < str.length; i++) {
-          view.setUint8(offset + i, str.charCodeAt(i));
-        }
-      }
-
-      writeString(0, 'RIFF');
-      view.setUint32(4, 36 + length, true);
-      writeString(8, 'WAVE');
-      writeString(12, 'fmt ');
-      view.setUint32(16, 16, true); // PCM chunk size
-      view.setUint16(20, 1, true);  // PCM format
-      view.setUint16(22, numChannels, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * numChannels * 2, true);
-      view.setUint16(32, numChannels * 2, true);
-      view.setUint16(34, 16, true); // 16-bit
-      writeString(36, 'data');
-      view.setUint32(40, length, true);
-
-      const left = renderedBuffer.getChannelData(0);
-      const right = numChannels > 1 ? renderedBuffer.getChannelData(1) : left;
-      let offset = 44;
-
-      for (let i = 0; i < renderedBuffer.length; i++) {
-        const lSample = Math.max(-1, Math.min(1, left[i]));
-        const rSample = Math.max(-1, Math.min(1, right[i]));
-        view.setInt16(offset, lSample < 0 ? lSample * 0x8000 : lSample * 0x7fff, true);
-        view.setInt16(offset + 2, rSample < 0 ? rSample * 0x8000 : rSample * 0x7fff, true);
-        offset += 4;
-      }
-
-      return new Blob([buffer], { type: 'audio/wav' });
-    }
-
-    /**
-     * Initialize Application on Load
-     */
-    window.addEventListener('DOMContentLoaded', () => {
-      updateStudioInstrumentUI();
-      updateTapeCounter(0);
+      let s = 0; for (let i = 1; i < S; i++) if (cost[i] < cost[s]) s = i; const path = new Int16Array(T); for (let t = T - 1; t >= 0; t--) { path[t] = s; s = from[t][s]; }
+      let i = 0; while (i < T) { let j = i; while (j + 1 < T && path[j + 1] === path[i]) j++; out.push({ a: a + i, b: a + j, midi: base + path[i] }); i = j + 1; }
     });
+
+    /* the same pitch sung twice ("da da") shows as a dip in loudness */
+    const split = []; out.forEach((o) => {
+      let a = o.a; for (let f = o.a + 7; f < o.b - 7; f++) {
+        let before = 0, after = 0; for (let j = 1; j <= 16; j++) { if (f - j >= a) before = Math.max(before, loud[f - j]); if (f + j <= o.b) after = Math.max(after, loud[f + j]); }
+        if (loud[f] < loud[f - 1] && loud[f] <= loud[f + 1] && loud[f] < before * 0.56 && loud[f] < after * 0.56 && f - a > 7) { split.push({ ...o, a, b: f - 1 }); a = f; f += 7; }
+      } split.push({ ...o, a });
+    });
+
+    /* crumbs between two notes belong to a slide */
+    const keep = split.filter((o, i) => { const len = o.b - o.a + 1; if (len >= 9) return true; const prev = split[i - 1], next = split[i + 1]; if (prev && o.a - prev.b <= 2) { prev.b = o.b; return false; } if (next && next.a - o.b <= 2) { next.a = o.a; return false; } return len >= 7; });
+    const peak = p.peak || 1; return { tuning, notes: keep.map((o) => {
+      const dev = [], env = []; let top = 0; for (let f = o.a; f <= o.b; f++) { dev.push(midi[f] ? clamp(midi[f] - tuning - o.midi, -1.6, 1.6) : dev.length ? dev[dev.length - 1] : 0); const l = clamp(loud[f] / peak, 0, 1.15); env.push(l); top = Math.max(top, l); }
+      const pad = WIN / 2 / HOP; return { midi: o.midi, t: (o.a + pad) / FPS, d: (o.b - o.a + 1) / FPS, v: clamp(0.35 + 0.65 * Math.sqrt(top), 0.3, 1), dev: Float32Array.from(dev), env: Float32Array.from(env, (e) => Math.sqrt(e / (top || 1))) };
+    }) };
+  }
+
+  const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+  const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+  function key(list) {
+    const h = new Array(12).fill(0); list.forEach((n, i) => { h[((n.midi % 12) + 12) % 12] += n.d * (i === list.length - 1 ? 1.6 : i === 0 ? 1.2 : 1); });
+    const fit = (p, r) => { const mh = h.reduce((a, b) => a + b) / 12, mp = p.reduce((a, b) => a + b) / 12; let n = 0, x = 0, y = 0; for (let i = 0; i < 12; i++) { const a = h[(i + r) % 12] - mh, b = p[i] - mp; n += a * b; x += a * a; y += b * b; } return n / Math.sqrt(x * y || 1); };
+    let best = { root: 0, mode: 'major', fit: -2 }; for (let r = 0; r < 12; r++) for (const mode of ['major', 'minor']) { const f = fit(mode === 'major' ? MAJOR : MINOR, r); if (f > best.fit) best = { root: r, mode, fit: f }; } return best;
+  }
+  function snap(midi, k) { if (!k) return midi; const ok = SCALE[k.mode].map((s) => (s + k.root) % 12); for (const d of [0, -1, 1, -2, 2]) if (ok.includes((((midi + d) % 12) + 12) % 12)) return midi + d; return midi; }
+
+  return { RATE, FPS, shrink, read, pitch, notes, key, snap, toMidi, toFreq, clamp };
+})();
+
+/* ==================================================================
+   PLAYING. Six instruments, made from scratch in Web Audio.
+   Blown and bowed ones play a whole phrase in one breath, bending
+   between notes; struck and plucked ones start every note afresh.
+   `loose` (0..1) is how much of the voice's own bends and swells to keep.
+   ================================================================== */
+const Band = (() => {
+  const { toFreq, clamp, FPS } = Ear, CR = 200, waves = new WeakMap(), noises = new WeakMap(), rooms = new WeakMap(), plucks = new Map();
+  const keep = (map, ctx, id, make) => { let m = map.get(ctx); if (!m) map.set(ctx, m = {}); return m[id] || (m[id] = make()); };
+  const wave = (ctx, id, amps) => keep(waves, ctx, id, () => { const re = new Float32Array(amps.length + 1), im = new Float32Array(amps.length + 1); amps.forEach((a, i) => { im[i + 1] = a; }); return ctx.createPeriodicWave(re, im); });
+  const noise = (ctx) => keep(noises, ctx, 'n', () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; });
+  const room = (ctx) => keep(rooms, ctx, 'r', () => { const n = Math.floor(ctx.sampleRate * 1.7), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.75 - t * 0.6); d[i] = lp * (1 - t) ** 3.2 * (i < 400 ? i / 400 : 1); } } return b; });
+  const filt = (ctx, type, f, q = 0.7, g = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = g; return n; };
+  const chain = (...n) => { n.reduce((a, b) => (a.connect(b), b)); return n[n.length - 1]; };
+
+  const LIST = [
+    { id: 'sax', name: 'Saxophone', says: 'a saxophone', gm: 65, centre: 62, wet: 0.2, blow: true, glide: 0.022, attack: 0.03, release: 0.07, vib: [5.1, 0.2], level: 0.34,
+      amps: [1, 0.82, 0.74, 0.5, 0.46, 0.3, 0.26, 0.16, 0.13, 0.1, 0.08, 0.06, 0.05, 0.03], body: [['peaking', 620, 1.1, 5], ['peaking', 1450, 1.4, 6], ['peaking', 2700, 2, 3]], cut: [700, 4300], air: [1900, 0.8, 0.035] },
+    { id: 'cello', name: 'Cello', says: 'a cello', gm: 42, centre: 50, wet: 0.26, blow: true, glide: 0.02, attack: 0.07, release: 0.13, vib: [5.6, 0.24], level: 0.36,
+      amps: [0.9, 1, 0.7, 0.62, 0.5, 0.42, 0.3, 0.3, 0.2, 0.17, 0.14, 0.12, 0.1, 0.08, 0.06, 0.05], body: [['peaking', 240, 1.6, 5], ['peaking', 480, 2, 4], ['peaking', 1100, 2, -4], ['peaking', 2300, 1.5, 4]], cut: [500, 3300], air: [3200, 0.6, 0.016] },
+    { id: 'flute', name: 'Flute', says: 'a flute', gm: 73, centre: 77, wet: 0.3, blow: true, glide: 0.018, attack: 0.045, release: 0.09, vib: [5.2, 0.15], level: 0.36,
+      amps: [1, 0.36, 0.17, 0.05, 0.03, 0.01], body: [['peaking', 1200, 1, 2]], cut: [1600, 5200], air: [2400, 0.5, 0.075] },
+    { id: 'guitar', name: 'Guitar', says: 'a guitar', gm: 24, centre: 57, wet: 0.14, level: 0.62 },
+    { id: 'keys', name: 'Electric piano', says: 'an electric piano', gm: 4, centre: 62, wet: 0.18, level: 0.34 },
+    { id: 'synth', name: 'Synth', says: 'a synth', gm: 81, centre: 57, wet: 0.16, blow: true, glide: 0.045, attack: 0.008, release: 0.12, vib: [4.6, 0.1], level: 0.2, saws: true }
+  ];
+
+  function out(ctx, dest, inst) { const dry = ctx.createGain(), wet = ctx.createGain(), hall = ctx.createConvolver(); hall.buffer = room(ctx); wet.gain.value = inst.wet; dry.connect(dest); dry.connect(hall); hall.connect(wet); wet.connect(dest); return dry; }
+
+  /* one breath: notes that touch share a single moving voice */
+  function breath(ctx, bus, inst, ns, at, loose) {
+    const t0 = ns[0].t, t1 = ns[ns.length - 1].t + ns[ns.length - 1].d, tail = inst.release * 5, n = Math.ceil((t1 - t0 + tail) * CR), F = new Float32Array(n), G = new Float32Array(n), C = new Float32Array(n);
+    let k = 0, m = ns[0].midi + ns[0].dev[0] * loose - (inst.saws ? 0 : 0.35), g = 0, f = 0;
+    for (let i = 0; i < n; i++) {
+      const t = t0 + i / CR; while (k < ns.length - 1 && t >= ns[k + 1].t) k++; const o = ns[k], into = t - o.t, u = clamp(into / o.d, 0, 1), j = Math.min(o.dev.length - 1, Math.floor(u * o.dev.length)), on = into >= 0 && into < o.d;
+      const want = o.midi + o.dev[j] * loose + (inst.vib ? Math.sin(t * 6.2832 * inst.vib[0]) * inst.vib[1] * clamp((into - 0.24) * 3, 0, 1) * (1 - loose) : 0), again = k && ns[k - 1].midi === o.midi && into < 0.03;
+      m += (want - m) * (1 - Math.exp(-1 / (inst.glide * CR))); const swell = on && !again ? o.v * (1 - loose * 0.75 + loose * 0.75 * o.env[j]) : again ? 0.12 : 0;
+      g += (swell - g) * (1 - Math.exp(-1 / ((swell > g ? inst.attack : again ? 0.008 : inst.release) * CR))); f += ((on ? Math.exp(-into * 3.2) : 0) - f) * 0.5; F[i] = toFreq(m); G[i] = g * (i > n - 8 ? (n - i) / 8 : 1);
+      C[i] = clamp(inst.saws ? 420 + 3600 * f * o.v + 900 * g : inst.cut[0] + inst.cut[1] * g * (0.6 + g * 0.4) + F[i] * 0.8, 80, 12000);
+    }
+    G[n - 1] = 0; const len = n / CR, vca = ctx.createGain(), lp = filt(ctx, 'lowpass', C[0], inst.saws ? 5 : 0.6), end = at + len + 0.02; vca.gain.value = 0; vca.gain.setValueCurveAtTime(G, at, len); lp.frequency.setValueCurveAtTime(C, at, len);
+    const osc = (type, ratio, cents, gain) => { const o = ctx.createOscillator(), a = ctx.createGain(); if (type) o.type = type; else o.setPeriodicWave(wave(ctx, inst.id, inst.amps)); o.detune.value = cents; a.gain.value = gain; o.frequency.setValueCurveAtTime(ratio === 1 ? F : F.map((v) => v * ratio), at, len); o.connect(a); a.connect(lp); o.start(at); o.stop(end); return o; }, made = [];
+    if (inst.saws) made.push(osc('sawtooth', 1, -7, 0.6), osc('sawtooth', 1, 7, 0.6), osc('square', 0.5, 0, 0.16)); else made.push(osc(null, 1, -2, 0.72), osc(null, 1, 3, 0.28));
+    if (inst.air) { const s = ctx.createBufferSource(), a = ctx.createGain(), bp = filt(ctx, 'bandpass', inst.air[0], inst.air[1]); s.buffer = noise(ctx); s.loop = true; a.gain.value = inst.air[2] * 2.4; chain(s, bp, a, vca); s.start(at); s.stop(end); made.push(s); }
+    const lvl = ctx.createGain(); lvl.gain.value = inst.level; chain(lp, ...(inst.body || []).map((b) => filt(ctx, ...b)), vca, lvl, bus); return made;
+  }
+
+  /* a plucked string: a burst of noise going round a loop, losing its edge each time (Karplus-Strong) */
+  function string(ctx, midi) {
+    const id = ctx.sampleRate + ':' + midi; let d = plucks.get(id); const sr = ctx.sampleRate;
+    if (!d) {
+      const period = sr / toFreq(midi) - 0.5, N = Math.floor(period), frac = period - N, n = Math.floor(sr * 2.6), line = new Float32Array(N + 1), raw = new Float32Array(N); d = new Float32Array(n); let s = midi * 7919 + 1, lp = 0;
+      for (let i = 0; i < N; i++) { s = (s * 16807) % 2147483647; lp += ((s / 1073741823 - 1) - lp) * 0.55; raw[i] = lp; } const hand = Math.floor(N * 0.18) || 1; for (let i = 0; i < N; i++) d[i] = raw[i] - 0.85 * raw[(i - hand + N) % N];
+      const loss = Math.pow(0.001, 1 / (toFreq(midi) * (3.6 - clamp((midi - 40) / 22, 0, 2.2)))); for (let i = N; i < n; i++) { const a = d[i - N], b = i - N - 1 >= 0 ? d[i - N - 1] : 0, c = i - N - 2 >= 0 ? d[i - N - 2] : 0, p = a * (1 - frac) + b * frac, q = b * (1 - frac) + c * frac; d[i] = (p * 0.5 + q * 0.5) * loss; }
+      let top = 0; for (const v of d) top = Math.max(top, Math.abs(v)); for (let i = 0; i < n; i++) d[i] /= top; plucks.set(id, d);
+    }
+    const b = ctx.createBuffer(1, d.length, sr); b.copyToChannel(d, 0); return b;
+  }
+  const bend = (o, loose, ratio = 1) => { const n = Math.max(2, o.dev.length), c = new Float32Array(n); let m = 0; for (let i = 0; i < n; i++) { const w = clamp(o.dev[Math.min(i, o.dev.length - 1)] || 0, -1, 1) * loose * Math.min(1, i / 5); m += (w - m) * 0.3; c[i] = ratio * 2 ** (m / 12); } return c; };
+
+  function strike(ctx, bus, inst, o, at, loose) {
+    const env = ctx.createGain(), end = at + o.d; env.gain.setValueAtTime(o.v * inst.level, at); env.gain.setTargetAtTime(0, end, inst.id === 'guitar' ? 0.07 : 0.1); env.connect(bus);
+    if (inst.id === 'guitar') { const s = ctx.createBufferSource(); s.buffer = string(ctx, o.midi); s.playbackRate.setValueCurveAtTime(bend(o, loose), at, o.d); chain(s, filt(ctx, 'peaking', 110, 1.2, 5), filt(ctx, 'peaking', 220, 1.4, 4), filt(ctx, 'lowpass', 1800 + o.v * 4200, 0.4), env); s.start(at); s.stop(end + 0.6); return [s]; }
+    /* electric piano: a hammer, a tine and a bell, by frequency modulation */
+    const f = toFreq(o.midi), made = [], amp = ctx.createGain(); amp.gain.setValueAtTime(0, at); amp.gain.linearRampToValueAtTime(1, at + 0.004); amp.gain.setTargetAtTime(0.34, at + 0.004, 0.5); amp.gain.setTargetAtTime(0, at + 1.2, 1.4);
+    const op = (ratio, depth, fall, to) => { const m = ctx.createOscillator(), g = ctx.createGain(); m.frequency.value = f * ratio; g.gain.setValueAtTime(f * ratio * depth, at); g.gain.setTargetAtTime(f * ratio * depth * 0.12, at, fall); m.connect(g); g.connect(to); m.start(at); m.stop(end + 0.8); made.push(m); };
+    const c = ctx.createOscillator(); c.frequency.setValueCurveAtTime(bend(o, loose, f), at, o.d); op(1, 0.9 * o.v, 0.35, c.frequency); op(14, 0.055 * o.v, 0.06, c.frequency); chain(c, amp, filt(ctx, 'lowpass', 5200, 0.5), env); c.start(at); c.stop(end + 0.8); made.push(c); return made;
+  }
+
+  function play(ctx, dest, inst, ns, at, loose) {
+    if (!ns.length) return []; const bus = out(ctx, dest, inst), sorted = [...ns].sort((a, b) => a.t - b.t), made = [];
+    if (!inst.blow) { sorted.forEach((o, i) => { const next = sorted[i + 1], d = Math.max(0.06, next ? Math.min(o.d + 0.12, Math.max(0.06, next.t - o.t)) : o.d); made.push(...strike(ctx, bus, inst, { ...o, d }, at + o.t, loose)); }); return made; }
+    let phrase = []; const go = () => { if (phrase.length) made.push(...breath(ctx, bus, inst, phrase, at + phrase[0].t, loose)); phrase = []; };
+    sorted.forEach((o) => { const p = phrase[phrase.length - 1]; if (p && o.t - (p.t + p.d) > 0.07) go(); phrase.push({ ...o, d: Math.max(0.05, o.d) }); }); go(); return made;
+  }
+  /* the whole tune as finished stereo audio: what you hear is exactly what you save */
+  async function render(inst, ns, dur, loose) {
+    const sr = 44100, C = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new C(2, Math.ceil((dur + 1.6) * sr), sr), sum = ctx.createGain(); sum.connect(ctx.destination); play(ctx, sum, inst, ns, 0.02, loose);
+    const b = await ctx.startRendering(); let top = 0; for (let c = 0; c < 2; c++) for (const v of b.getChannelData(c)) top = Math.max(top, Math.abs(v)); if (top > 0.001) for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), k = 0.86 / top; for (let i = 0; i < d.length; i++) d[i] *= k; } return b;
+  }
+
+  function wav(b) {
+    const n = b.length, v = new DataView(new ArrayBuffer(44 + n * 4)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))), L = b.getChannelData(0), R = b.getChannelData(b.numberOfChannels - 1);
+    s(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, b.sampleRate, true); v.setUint32(28, b.sampleRate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) { v.setInt16(44 + i * 4, clamp(L[i], -1, 1) * 32767, true); v.setInt16(46 + i * 4, clamp(R[i], -1, 1) * 32767, true); } return new Blob([v], { type: 'audio/wav' });
+  }
+  function midi(ns, inst) {
+    const TPS = 960, ev = [], len = (v) => { const b = [v & 127]; while ((v >>= 7)) b.unshift((v & 127) | 128); return b; };
+    ns.forEach((o) => { const a = Math.round(o.t * TPS), z = Math.max(a + 10, Math.round((o.t + o.d) * TPS)); ev.push([a, 1, [0x90, o.midi, Math.round(clamp(o.v, 0.1, 1) * 120)]], [z, 0, [0x80, o.midi, 0]]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);   // a note lets go before the next one starts
+    const name = [...'TuneWeaver'].map((c) => c.charCodeAt(0)), t = [0, 0xff, 3, name.length, ...name, 0, 0xff, 0x51, 3, 7, 0xa1, 0x20, 0, 0xc0, inst.gm]; let last = 0; ev.forEach(([k, , b]) => { t.push(...len(k - last), ...b); last = k; }); t.push(0, 0xff, 0x2f, 0);
+    const n = t.length; return new Blob([new Uint8Array([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224, 77, 84, 114, 107, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...t])], { type: 'audio/midi' });
+  }
+  return { LIST, play, render, wav, midi };
+})();
+
+/* A hum made from scratch: a glottal buzz through a closed mouth, with the slides, wobble and breath real people have. */
+function makeHum(tune, rate, o = {}) {
+  const { cents = 0, slide = 0.07, vibrato = 0.22, jitter = 0.05, breath = 0.012, room = 0.0008, lead = 0.35, seed = 7 } = o; let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647 * 2 - 1;
+  const end = Math.max(...tune.map(([, t, d]) => t + d)) + lead + 0.6, x = new Float32Array(Math.ceil(end * rate)); let ph = 0, m = tune[0][0], env = 0, wob = 0, f1 = 0, f2 = 0, b = 0;
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate - lead, n = tune.find(([, a, d]) => t >= a && t < a + d); wob += (rnd() * jitter * 9 - wob) * 0.0009;
+    if (n) { const into = t - n[1], left = n[1] + n[2] - t; m += (n[0] - m) * (1 - Math.exp(-1 / (slide / 2.5 * rate))); if (env < 0.02) m = n[0] - 0.7; env += ((n[3] || 0.8) * Math.min(1, left / 0.06 + 0.15) - env) * (1 - Math.exp(-1 / (0.022 * rate))); ph += 440 * 2 ** ((m + cents / 100 + wob + vibrato * Math.sin(6.283 * 5.3 * t) * Math.min(1, Math.max(0, into - 0.25) * 3) - 69) / 12) / rate; }
+    else env += (0 - env) * (1 - Math.exp(-1 / (0.03 * rate)));
+    const w = 6.283185 * ph; let v = 0; for (let h = 1; h < 9; h++) v += Math.sin(w * h + h) / (h ** 1.5); b += (rnd() - b) * 0.2;
+    f1 += (v - f1) * 0.11; f2 += (f1 - f2) * 0.3; x[i] = (f2 * 0.42 + b * breath * 4) * env + rnd() * room;
+  }
+  return x;
+}
+
+/* ==================================================================
+   THE LOOM. One string for every semitone, stretched across the
+   screen. Your voice is the thread; notes are woven onto the string
+   they belong to, in the cloth of the instrument that plays them.
+   ================================================================== */
+(() => {
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], { clamp, snap } = Ear;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, TAU = Math.PI * 2, LIMIT = 20;
+  const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], pc = (m) => ((m % 12) + 12) % 12;
+  const nameOf = (m, oct = true) => NAMES[pc(m)] + (oct ? Math.floor(m / 12) - 1 : ''), natural = (m) => !NAMES[pc(m)].includes('#');
+  const mix = (a, b, k) => a + (b - a) * k, ease = (dt, r) => 1 - Math.exp(-dt * r), smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+
+  /* each instrument dyes the whole loom and has its own weave */
+  const DYE = {
+    sax:    { ground: '#c9332b', text: '#fff3e4', word: '#120e0c', thread: '#ffe9cf', second: '#120e0c', accent: '#ffb72e', weave: (i, j) => (i + j) % 4 < 2 },
+    cello:  { ground: '#3a1226', text: '#ffe6d6', word: '#e2683c', thread: '#ffb28a', second: '#a23a2c', accent: '#ffd36b', weave: (i, j) => (i * 3 + j) % 4 !== 0 },
+    flute:  { ground: '#bfe0d6', text: '#08332e', word: '#0e4a43', thread: '#0e4a43', second: '#e9f7f1', accent: '#f26b3a', weave: (i, j) => (i + j) % 2 === 0 },
+    guitar: { ground: '#e9a63a', text: '#2b1408', word: '#3a1d0c', thread: '#3a1d0c', second: '#fff1d6', accent: '#c9332b', weave: (i, j) => (i + (Math.floor(i / 4) % 2 ? j : 7 - j)) % 4 < 2 },
+    keys:   { ground: '#f3b3c6', text: '#3a0d1b', word: '#c9332b', thread: '#b3223a', second: '#fff4f6', accent: '#3a0d1b', weave: (i, j) => ((i >> 1) + (j >> 1)) % 2 === 0 },
+    synth:  { ground: '#15111f', text: '#f1ecff', word: '#6c45ff', thread: '#c6ff3d', second: '#6c45ff', accent: '#ff7ad9', weave: (i, j) => ((i ^ j) & 4) === 0 }
+  };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), css = (c, a = 1) => `rgba(${c.map(Math.round).join()},${a})`, blend = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
+  const CHANNELS = ['ground', 'text', 'word', 'thread', 'second', 'accent'], dye = {};
+
+  const S = {                                              // everything the tool knows
+    state: 'idle', inst: Band.LIST[0], live: [], raw: [], pitchNow: 0, loudNow: 0, t: 0, notes: [], dur: 4, hum: null, humAt: 0, found: null,
+    key: null, oct: 0, auto: 0, loose: 0.38, sel: -1, undo: [], weave: 1, play: null, at: 0, hear: 'band', buf: null, lo: 47, hi: 73, take: null
+  };
+  const strings = new Map();
+  const pluck = (m, a, u = 0.5) => { let s = strings.get(m); if (!s) strings.set(m, s = { a: 0, p: Math.random() * TAU, u }); s.a = Math.max(s.a, calm ? a * 0.2 : a); s.u = u; };
+
+  /* ---------- canvases and where things sit ---------- */
+  const under = $('#under'), loom = $('#loom'), uq = under.getContext('2d'), q = loom.getContext('2d'), V = { x0: 0, x1: 1, y0: 0, y1: 1 };   // V is the view on screen; the saved picture uses its own
+  let W = 1, H = 1, DPR = 1;
+  function size() {
+    W = innerWidth; H = innerHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+    for (const c of [under, loom]) { const w = Math.round(W * DPR), h = Math.round(H * DPR); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } }
+    place(); fitWord();
+  }
+  function place() {
+    const g = parseFloat(getComputedStyle($('header')).paddingLeft); V.x0 = g + (S.state === 'done' ? 18 : 0); V.x1 = W - g;
+    V.y0 = $('header').getBoundingClientRect().bottom + 4; V.y1 = Math.max(V.y0 + 90, $('#dock').getBoundingClientRect().top - 12);
+  }
+  const shift = () => 12 * (S.auto + S.oct), sounding = (n) => snap(n.midi, S.key) + shift();
+  const span = () => S.state === 'rec' || S.state === 'work' ? Math.max(6, S.t * 1.06) : S.dur;
+  const gap = (v = V) => (v.y1 - v.y0) / ((v.hi ?? S.hi) - (v.lo ?? S.lo)), yOf = (m, v = V) => v.y1 - (m - (v.lo ?? S.lo)) * gap(v);
+  const xOf = (t, v = V) => v.x0 + t / (v.dur ?? span()) * (v.x1 - v.x0), tOf = (x) => (x - V.x0) / (V.x1 - V.x0) * span(), across = (x) => clamp((x - V.x0) / (V.x1 - V.x0), 0, 1);
+  const sway = (m, x, v = V) => {                          // how far a plucked string is bent at x
+    const s = v === V && strings.get(m); if (!s || s.a < 0.05) return 0; const u = clamp(x / W, 0, 1);
+    return s.a * Math.sin(Math.PI * u) * (Math.cos(s.p) * (1 - Math.abs(u - s.u) * 0.7) + 0.35 * Math.sin(TAU * u) * Math.cos(s.p * 2));
+  };
+
+  /* ---------- cloth ---------- */
+  const tiles = {};
+  function tile(id) {
+    if (tiles[id]) return tiles[id]; const d = DYE[id], k = 8, c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const top = d.weave(i, j); x.fillStyle = top ? d.thread : d.second; x.fillRect(i * k, j * k, k, k); x.fillStyle = 'rgba(0,0,0,.16)'; if (top) x.fillRect(i * k, j * k + k - 1.5, k, 1.5); else x.fillRect(i * k + k - 1.5, j * k, 1.5, k); }
+    return tiles[id] = c;
+  }
+  const bendAt = (n, u) => n.dev[clamp(Math.floor(u * n.dev.length), 0, n.dev.length - 1)];
+
+  /* one woven note, following as much of the voice as the tension allows */
+  function ribbon(c, n, v, { loose, big = 1, alpha = 1, sel = false }) {
+    const m = sounding(n), xa = xOf(n.t, v), xb = Math.max(xa + 6, xOf(n.t + n.d, v)), thick = clamp(gap(v) * 0.9, 9, 34) * big, steps = Math.max(3, Math.ceil((xb - xa) / 7)), up = [], down = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps, x = mix(xa, xb, u), y = yOf(m + bendAt(n, u) * loose, v) + sway(m, x, v), h = thick * (0.62 + 0.38 * n.env[clamp(Math.floor(u * n.env.length), 0, n.env.length - 1)]) / 2;
+      up.push([x, y - h]); down.push([x, y + h]);
+    }
+    c.save(); c.globalAlpha *= alpha; c.lineJoin = 'round'; c.strokeStyle = css(dye.thread); c.lineWidth = 1.6; c.beginPath();
+    for (let i = 0; i < 5; i++) {                          // loose ends
+      const f = (i + 0.5) / 5, l = (5 + (i * 7) % 5) * (W < 760 ? 0.55 : 1), w = i % 2 ? 1.5 : -1.5, ya = mix(up[0][1], down[0][1], f), yz = mix(up[steps][1], down[steps][1], f);
+      c.moveTo(xa, ya); c.lineTo(xa - l, ya + w); c.moveTo(xb, yz); c.lineTo(xb + l, yz - w);
+    }
+    c.stroke(); c.beginPath(); up.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); for (let i = steps; i >= 0; i--) c.lineTo(...down[i]); c.closePath();
+    const p = c.createPattern(tile(S.inst.id), 'repeat'); p.setTransform(new DOMMatrix().translate(xa, up[0][1]).scale(0.5 * big)); c.fillStyle = p; c.fill();
+    c.lineWidth = sel ? 4 : 2; c.strokeStyle = css(sel ? dye.accent : dye.thread); c.stroke(); c.restore();
+  }
+
+  /* the thread carries on, slack, from one note to the next */
+  function ties(c, v, { loose, alpha = 1 }) {
+    c.save(); c.globalAlpha *= alpha; c.strokeStyle = css(dye.thread); c.lineWidth = 2; c.lineCap = 'round';
+    S.notes.slice(1).forEach((b, i) => {
+      const a = S.notes[i], ma = sounding(a), mb = sounding(b), xa = xOf(a.t + a.d, v), xb = xOf(b.t, v), dx = xb - xa; if (dx < -3) return; const sag = dx * 0.16 * (0.3 + loose);
+      const ya = yOf(ma + bendAt(a, 1) * loose, v) + sway(ma, xa, v), yb = yOf(mb + bendAt(b, 0) * loose, v) + sway(mb, xb, v);
+      c.beginPath(); c.moveTo(xa, ya); if (dx > 24) c.bezierCurveTo(xa + dx * 0.3, ya + sag, xb - dx * 0.3, yb + sag, xb, yb); else c.lineTo(xb, yb); c.stroke();
+    });
+    c.restore();
+  }
+
+  /* the raw voice: a twisted thread, thicker where you were louder */
+  function rope(pts, off = 0) {
+    q.save(); q.lineCap = q.lineJoin = 'round'; let run = [], last = null;
+    const tail = () => {
+      q.strokeStyle = css(dye.thread); for (let i = 1; i < run.length; i++) { const [x1, y1, l1] = run[i - 1], [x2, y2, l2] = run[i]; q.lineWidth = 3 + (l1 + l2) * 6; q.beginPath(); q.moveTo(x1, y1); q.lineTo(x2, y2); q.stroke(); }
+      q.strokeStyle = css(dye.second); q.lineWidth = 1.8; q.beginPath(); let lastX = -99; for (const [x, y, l] of run) if (x - lastX > 7) { lastX = x; const w = 1 + l * 4.5; q.moveTo(x - 2, y + w); q.lineTo(x + 2, y - w); } q.stroke(); run = [];
+    };
+    pts.forEach((p) => { if (!p.m || (last && p.t - last.t > 0.09)) tail(); if (p.m) { run.push([xOf(p.t), yOf(p.m + off), p.l]); last = p; } }); tail(); q.restore();
+  }
+
+  function wire(c, m, v = V, xa = 0, xb = W, over = false) {
+    const y = yOf(m, v), s = v === V && strings.get(m), n = natural(m), busy = s && s.a > 0.12, glow = busy ? Math.min(0.5, s.a * 0.05) : 0;
+    c.strokeStyle = css(blend(dye.ground, dye.text, (over ? 0.58 : n ? 0.5 : 0.24) + glow)); c.lineWidth = over ? 2.4 : n ? 1.7 : 1; c.beginPath();
+    if (!busy) { c.moveTo(xa, y); c.lineTo(xb, y); } else { const k = Math.max(4, Math.ceil((xb - xa) / 14)); for (let i = 0; i <= k; i++) { const x = mix(xa, xb, i / k), yy = y + sway(m, x); i ? c.lineTo(x, yy) : c.moveTo(x, yy); } }
+    c.stroke();
+  }
+
+  /* ---------- the giant word, woven through the strings ---------- */
+  const word = $('#word'), widths = {}; let letters = [], shown = '', wide = -1;
+  function glyph(ch) {                                     // how wide a letter is at three settings of the font's width axis
+    if (widths[ch]) return widths[ch]; const p = document.createElement('span'); p.style.cssText = 'position:absolute;visibility:hidden;font:900 200px Anybody,system-ui;line-height:1'; p.textContent = ch; document.body.append(p);
+    widths[ch] = [50, 100, 150].map((w) => { p.style.fontVariationSettings = `"wdth" ${w},"wght" 900`; return p.getBoundingClientRect().width / 200; }); p.remove(); return widths[ch];
+  }
+  function setWord(t) {
+    if (t === shown) return; shown = t; if (letters.length !== t.length) { word.textContent = ''; letters = [...t].map(() => { const s = document.createElement('span'); s.setAttribute('aria-hidden', 'true'); word.append(s); return s; }); }
+    [...t].forEach((c, i) => { letters[i].textContent = c; }); fitWord();
+  }
+  let roomy = false, pull = 1.5, rest = [];                                            // the middle of each letter when nothing is stretched
+  function fitWord() {                                     // stretch each letter until the word fills the loom
+    if (!letters.length) return; const idle = S.state === 'idle', w = V.x1 - V.x0, h = V.y1 - V.y0, gs = [...shown].map(glyph), n = gs.length, gapW = 0.02 * w, room = w - gapW * (n - 1), col = room / n;
+    /* at the start every letter gets the same third, so letter, icon, button and caption share one centre line */
+    const fs = Math.min(h * 1.34, idle ? col * (matchMedia('(hover: hover)').matches ? 0.86 : 1) / Math.max(...gs.map((g) => g[0])) : room / gs.reduce((a, g) => a + g[0], 0)), tall = clamp(h * 0.94 / (fs * 0.69), 1, idle ? 4 : 2.6), squeeze = 1 / (n - 1 || 1);
+    if (idle) {
+      const spare = Math.min(...gs.map((g) => 1 - g[0] * fs / col)); pull = 1 + Math.min(0.5, Math.max(0, spare) / squeeze); roomy = pull > 1.04;       // a letter stretches only as far as the others can make way
+      rest = gs.map((_, i) => V.x0 + i * (col + gapW) + col / 2); document.documentElement.style.setProperty('--pad', Math.round(Math.min(w / 3 * 0.6, h * 0.4, 190)) + 'px');
+    }
+    const share = gs.map((g, i) => (idle ? 1 : g[1]) * (i === wide ? pull : wide >= 0 ? 1 - (pull - 1) * (idle ? squeeze : 0.36) : 1)), total = share.reduce((x, y) => x + y);
+    letters.forEach((s, i) => {
+      const px = room * share[i] / total, want = px / fs, g = gs[i], wd = want < g[1] ? 50 + 50 * clamp((want - g[0]) / (g[1] - g[0] || 1), 0, 1) : 100 + 50 * clamp((want - g[1]) / (g[2] - g[1] || 1), 0, 1);
+      s.style.fontVariationSettings = `"wdth" ${wd.toFixed(1)},"wght" 900`; s.style.width = idle ? px.toFixed(2) + 'px' : '';
+    });
+    Object.assign(word.style, { left: V.x0 + 'px', width: w + 'px', top: V.y0 + 'px', height: h + 'px', fontSize: fs + 'px', transform: `translateY(${(fs * tall * 0.063).toFixed(1)}px) scaleY(${tall.toFixed(3)})` });
+  }
+
+  /* upload sits on the H, the instrument on the U, record on the M. They keep to where each letter rests, even while it stretches */
+  const pads = $$('.pad');
+  function seat() { rest.forEach((x, i) => { const p = pads[i], d = p && p.offsetWidth; if (p) p.style.transform = `translate(${(x - d / 2).toFixed(1)}px,${((V.y0 + V.y1) / 2 - d / 2).toFixed(1)}px)`; }); }
+
+  /* ---------- drawing, every frame ---------- */
+  let then = performance.now(), reelTurn = 0, idleAt = 0, dyeing = 1;
+  function frame(now) {
+    requestAnimationFrame(frame); const dt = Math.min(0.05, (now - then) / 1000); then = now; if (dyeing < 1) { dyeing = Math.min(1, dyeing + dt * 2.2); paintDye(); }
+    strings.forEach((s) => { s.p += dt * 46; s.a *= Math.exp(-dt * 3.4); }); hear(); follow(dt); if (S.weave < 1) S.weave = Math.min(1, S.weave + dt / 1.5);
+    if (S.state === 'idle' && now > idleAt && !calm) { idleAt = now + 900 + Math.random() * 1500; pluck(Math.round(mix(S.lo + 1, S.hi - 1, Math.random())), 5 + Math.random() * 5, Math.random()); }
+    for (const c of [uq, q]) { c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, W, H); }
+    for (let m = Math.ceil(S.lo); m <= S.hi; m++) wire(uq, m, V, 0, W, S.state !== 'done');
+    if (S.state === 'idle') seat(); if (S.state !== 'done') letters.forEach((l, k) => {     // each string goes over one stem and under the next
+      const r = l.getBoundingClientRect(), mid = (r.left + r.right) / 2; q.save(); q.globalAlpha = S.state === 'idle' ? 1 : 0.35; for (let m = Math.ceil(S.lo); m <= S.hi; m++) if ((m + k) % 2 === 0) wire(q, m, V, Math.max(0, r.left), mid, true); else wire(q, m, V, mid, Math.min(W, r.right), true); q.restore();
+    });
+    if (S.state === 'rec' || S.state === 'work') rope(S.live);
+    if (S.state === 'rec' && S.pitchNow) { q.fillStyle = css(dye.accent); q.beginPath(); q.arc(xOf(S.t), yOf(S.pitchNow), 8 + S.loudNow * 16, 0, TAU); q.fill(); }
+    if (S.state === 'done') drawCloth(); drawReel(dt);
+  }
+
+  function drawCloth() {
+    const front = V.x0 + (V.x1 - V.x0 + 40) * smooth(S.weave), hum = S.hear === 'hum', now = S.at, on = !!S.play, weaving = S.weave < 1; labels();
+    if (weaving || hum) { q.save(); if (weaving && !hum) { q.beginPath(); q.rect(front, 0, W, H); q.clip(); } rope(S.raw, shift()); q.restore(); }
+    q.save(); if (weaving) { q.beginPath(); q.rect(0, 0, front, H); q.clip(); } const fade = hum ? 0.2 : 1; ties(q, V, { loose: S.loose, alpha: fade });
+    S.notes.forEach((n, i) => {
+      const lit = on && now >= n.t && now < n.t + n.d; ribbon(q, n, V, { loose: S.loose, sel: i === S.sel, big: lit && !hum ? 1.16 : 1, alpha: fade * (on && now < n.t ? 0.5 : 1) });
+      if (lit) pluck(sounding(n), (n.rung ? 5 : 9) * n.v + 2); n.rung = lit;
+    });
+    q.restore(); if (weaving) shuttle(front, mix(V.y0, V.y1, 0.5 + 0.38 * Math.sin(S.weave * 22)), Math.cos(S.weave * 22) * 0.8); else if (on || S.at > 0) shuttle(xOf(now), ...threadAt(now));
+  }
+  function threadAt(t) {                                   // where the thread is, and how steeply it climbs, at time t
+    const ns = S.notes, Y = (o) => yOf(sounding(o)); let i = ns.findIndex((n) => t < n.t + n.d); if (i < 0) i = ns.length - 1; const n = ns[i], p = ns[i - 1]; if (!n) return [(V.y0 + V.y1) / 2, 0]; if (t >= n.t || !p) return [Y(n), 0];
+    const k = smooth((t - p.t - p.d) / Math.max(0.02, n.t - p.t - p.d)); return [mix(Y(p), Y(n), k), Math.atan2(Y(n) - Y(p), Math.max(30, xOf(n.t) - xOf(p.t + p.d))) * Math.sin(k * Math.PI)];
+  }
+  function shuttle(x, y, a) {                              // the weaver's shuttle is the playhead
+    q.save(); q.strokeStyle = css(dye.accent, 0.8); q.lineWidth = 2; q.beginPath(); q.moveTo(x, V.y0); q.lineTo(x, V.y1); q.stroke(); q.translate(x, y); q.rotate(a);
+    q.fillStyle = css(dye.accent); q.beginPath(); q.moveTo(-38, 0); q.quadraticCurveTo(0, -23, 38, 0); q.quadraticCurveTo(0, 23, -38, 0); q.fill(); q.fillStyle = css(dye.ground); q.beginPath(); q.roundRect(-15, -5, 30, 10, 5); q.fill();
+    q.fillStyle = css(dye.text); for (let i = 0; i < 5; i++) q.fillRect(-11 + i * 4.8, -4, 2.8, 8); q.restore();
+  }
+  function labels() {
+    const g = gap(); q.save(); q.font = '600 13px Anybody, system-ui'; q.textBaseline = 'middle';
+    for (let m = Math.ceil(S.lo); m <= S.hi; m++) if (natural(m) && (g > 11 || pc(m) === 0 || pc(m) === 7)) { const y = yOf(m), t = nameOf(m, pc(m) === 0); q.fillStyle = css(dye.ground); q.fillRect(0, y - 8, q.measureText(t).width + 9, 16); q.fillStyle = css(dye.text, 0.85); q.fillText(t, 5, y); } q.restore();
+  }
+
+  /* the big button is a spool: it unwinds as you hum */
+  const rq = $('#reel').getContext('2d');
+  function drawReel(dt) {
+    const left = S.state === 'rec' ? 1 - S.t / LIMIT : S.state === 'done' ? 0.45 + 0.55 * (1 - S.at / (S.dur || 1)) : 1; reelTurn += dt * (S.state === 'rec' ? 3 + S.loudNow * 9 : S.play ? 4 : S.state === 'work' ? 9 : 0.25) * (calm ? 0.1 : 1);
+    rq.setTransform(1, 0, 0, 1, 120, 120); rq.clearRect(-120, -120, 240, 240); rq.fillStyle = css(dye.second); rq.beginPath(); rq.arc(0, 0, 116, 0, TAU); rq.fill(); rq.strokeStyle = css(dye.thread); rq.lineWidth = 5; const n = Math.round(mix(1, 8, clamp(left, 0, 1)));
+    for (let i = 0; i < n; i++) { const a = reelTurn * (1 + i * 0.03) + i; rq.beginPath(); rq.arc(0, 0, 53 + i * 7.4, a + 0.12, a + TAU - 0.12); rq.stroke(); } rq.fillStyle = css(dye.ground); rq.beginPath(); rq.arc(0, 0, 45, 0, TAU); rq.fill();
+  }
+  function follow(dt) {                                    // keep the strings in view centred on the music
+    let a = [], lo = 47, hi = 73; if (S.state === 'rec' || S.state === 'work') { a = S.live.filter((p) => p.m).map((p) => p.m); lo = 48; hi = 64; } else if (S.state === 'done') a = S.notes.map(sounding); if (a.length > (S.state === 'done' ? 0 : 4)) { lo = Math.min(...a); hi = Math.max(...a); }
+    if (S.state !== 'idle') { lo -= 2.4; hi += 2.4; const need = W < 760 ? 13 : 16; if (hi - lo < need) { const m = (hi + lo) / 2; lo = m - need / 2; hi = m + need / 2; } }
+    const k = S.drag ? 0 : ease(dt, 5); S.lo = mix(S.lo, lo, k); S.hi = mix(S.hi, hi, k);
+  }
+
+  /* ---------- colour ---------- */
+  let dyeFrom = {}, dyeTo = DYE.sax; const root = document.documentElement.style;
+  function paintDye() { const k = smooth(dyeing); CHANNELS.forEach((n) => { dye[n] = blend(dyeFrom[n], rgb(dyeTo[n]), k); root.setProperty('--' + n, css(dye[n])); }); if (dyeing === 1) $('meta[name=theme-color]').content = dyeTo.ground; }
+  function setDye(id) { dyeFrom = Object.fromEntries(CHANNELS.map((n) => [n, dye[n] || rgb(DYE[id][n])])); dyeTo = DYE[id]; dyeing = calm ? 1 : 0; paintDye(); }
+
+  /* ---------- sound out ---------- */
+  let ctx = null, master = null, lastPlink = 0, job = 0, jobTimer = 0;
+  function audio() {
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createDynamicsCompressor(); master.threshold.value = -10; master.ratio.value = 6; master.connect(ctx.destination); }
+    if (ctx.state !== 'running') ctx.resume(); return ctx;
+  }
+  function plink(m, v = 0.6, d = 0.42) {                   // one note, right now, on the chosen instrument
+    const c = audio(); if (c.currentTime - lastPlink < 0.03) return; lastPlink = c.currentTime;
+    Band.play(c, master, S.inst, [{ midi: m, t: 0, d, v, dev: new Float32Array(4), env: new Float32Array(4).fill(1) }], c.currentTime + 0.01, 0);
+  }
+  const played = () => S.notes.map((n) => ({ ...n, midi: sounding(n) }));
+  function rework(now) {                                   // play the whole tune again into a buffer; if it is already sounding, swap it in without stopping
+    clearTimeout(jobTimer); const id = ++job;
+    return new Promise((ok) => { jobTimer = setTimeout(async () => { const b = await Band.render(S.inst, played(), S.dur, S.loose); if (id !== job) return ok(false); S.buf = b; if (S.play) start(S.at); ok(true); }, now ? 0 : 110); });
+  }
+  function start(from = 0) {                               // the instrument and the original hum run side by side, one of them silent
+    const c = audio(); halt(); if (!S.buf) return; if (from >= S.dur - 0.05) from = 0;
+    const t = c.currentTime + 0.03, band = c.createBufferSource(), g1 = c.createGain(), g2 = c.createGain(); band.buffer = S.buf; band.connect(g1); g1.connect(master); g2.connect(master); g1.gain.value = S.hear === 'band' ? 1 : 0; g2.gain.value = S.hear === 'hum' ? 1 : 0;
+    band.start(t, from); let hum = null; if (S.hum) { hum = c.createBufferSource(); hum.buffer = S.hum; hum.connect(g2); hum.start(t, from + S.humAt, S.dur - from); } S.play = { t0: t - from, band, hum, g1, g2 }; S.at = from; icon();
+  }
+  function halt() { if (!S.play) return; const { band, hum, g1, g2 } = S.play, t = ctx.currentTime; [g1, g2].forEach((g) => g.gain.setTargetAtTime(0, t, 0.015)); [band, hum].forEach((s) => s && s.stop(t + 0.1)); S.play = null; icon(); }
+  function hear() { if (!S.play) return; const t = ctx.currentTime - S.play.t0; S.at = clamp(t, 0, S.dur); if (t >= S.dur + 0.5) { S.play = null; S.at = 0; icon(); } }
+
+  /* ---------- moving between idle, recording, working and done ---------- */
+  const say = (t) => { $('#status').textContent = t; }, title = (t) => { $('#title').textContent = t; };
+  function go(state) {
+    S.state = state; document.body.dataset.state = state; select(-1);
+    if (state === 'idle') { setWord('HUM'); } if (state === 'rec') title('Listening. It stops when you do.'); if (state === 'work') { title('Finding your notes'); say(''); }
+    loom.setAttribute('aria-label', state === 'done' ? 'Your tune. Left and right choose a note, up and down change its pitch, Delete removes it.' : 'The loom. Drag across the strings to play them.'); icon(); place(); fitWord();
+  }
+  function icon() {
+    const b = $('#spool'); $('#spool-icon').className = { rec: 'stop', work: 'wait', done: S.play ? 'pause' : 'play' }[S.state] || '';
+    b.setAttribute('aria-label', { rec: 'Stop and weave', work: 'Working', done: S.play ? 'Pause' : 'Play' }[S.state] || 'Start humming'); b.disabled = S.state === 'work';
+  }
+
+  /* ---------- the microphone ---------- */
+  async function record() {
+    halt(); say(''); const c = audio(); if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return say('The microphone can’t be used here. Open this page in Chrome, Edge or Safari, or upload a recording.');
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, ...(S.mic ? { deviceId: { exact: S.mic } } : {}) } }); }     // noise cancelling would treat a hum as noise and erase it
+    catch (e) {
+      S.mic = ''; go('idle'); return say(e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No microphone found. Plug one in, or upload a recording.' : e.name === 'NotReadableError' ? 'Another app is using the microphone. Close it and try again.' :
+        window.top !== window ? 'This preview blocks the microphone. Open the page in its own browser tab.' : 'The microphone is blocked. Click the icon beside the web address, allow it, then try again.');
+    }
+    listMics(stream);
+    const src = c.createMediaStreamSource(stream), chunks = [], mute = c.createGain(), take = (d) => { if (S.take) chunks.push(d); }; mute.gain.value = 0; let node;
+    try { const url = URL.createObjectURL(new Blob(['registerProcessor("tap",class extends AudioWorkletProcessor{process(i){if(i[0][0])this.port.postMessage(i[0][0].slice());return true}})'], { type: 'text/javascript' })); await c.audioWorklet.addModule(url); node = new AudioWorkletNode(c, 'tap'); node.port.onmessage = (e) => take(e.data); }
+    catch (e) { node = c.createScriptProcessor(2048, 1, 1); node.onaudioprocess = (ev) => take(ev.inputBuffer.getChannelData(0).slice()); }
+    const ear = c.createAnalyser(); ear.fftSize = 8192; src.connect(node); src.connect(ear); node.connect(mute); mute.connect(c.destination); S.live = []; S.t = 0; S.pitchNow = S.loudNow = 0;
+    S.take = { stream, src, node, ear, chunks, buf: new Float32Array(8192), t0: c.currentTime, voiced: 0, quiet: 0, peak: 0.004, top: 0, last: 0, prev: 0, same: 0, times: 0 }; go('rec'); listen();
+  }
+  async function listMics(stream) {                        // with more than one microphone, let people choose
+    try {
+      const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && !['default', 'communications', ''].includes(d.deviceId)), now = stream.getAudioTracks()[0].getSettings().deviceId, m = $('#mic'); m.hidden = all.length < 2; m.textContent = '';
+      all.forEach((d, i) => m.add(new Option(d.label || `Microphone ${i + 1}`, d.deviceId, false, d.deviceId === now)));
+    } catch (e) { /* the list is only a convenience */ }
+  }
+  function listen() {                                      // a quick reading for the eyes, 50 times a second; the careful one comes after
+    const k = S.take; if (!k) return; requestAnimationFrame(listen); const t = ctx.currentTime - k.t0, dt = t - k.last; if (dt < 0.018) return; k.last = t; S.t = t; k.ear.getFloatTimeDomainData(k.buf);
+    const x = Ear.shrink(k.buf.subarray(k.buf.length - Math.ceil(0.075 * ctx.sampleRate)), ctx.sampleRate); let e = 0; for (const v of x) { e += v * v; if (v > k.top) k.top = v; } const loud = Math.sqrt(e / x.length); k.peak = Math.max(k.peak * Math.exp(-dt * 0.1), loud);
+    const [hz, doubt] = loud > Math.max(0.0012, k.peak * 0.09) ? Ear.read(x, 0, 560) : [0, 1], ok = hz > 0 && doubt < 0.3, level = clamp(loud / k.peak, 0, 1); let m = ok ? Ear.toMidi(hz) : 0;
+    if (m && k.prev && Math.abs(Math.abs(m - k.prev) - 12) < 1) m -= 12 * Math.sign(m - k.prev); S.loudNow = mix(S.loudNow, level, 0.4); S.live.push({ t, m, l: ok ? level : 0 }); S.pitchNow = m;
+    if (ok) {                                              // the string nearest your voice rings, and its octaves with it
+      k.prev = m; k.voiced += dt; k.quiet = 0; const n = Math.round(m); pluck(n, 5 + S.loudNow * 11); pluck(n + 12, S.loudNow * 4); pluck(n - 12, S.loudNow * 4); if (n !== k.same) { k.same = n; k.times = 0; } if (++k.times === 4) setWord(nameOf(n));
+    } else { k.quiet += dt; if (k.quiet > 0.4) k.prev = 0; }
+    if ((k.voiced > 0.8 && k.quiet > 2.2) || t > LIMIT) finish(); else say(k.voiced > 0.1 ? `${Math.floor(t)} of ${LIMIT} seconds` : t > 2.5 && k.top < 0.0002 ? 'The microphone is silent. Check that it isn’t muted, or choose another one.' : t > 3.5 ? 'I can’t hear you yet. Hum louder, or closer to the mic.' : 'Go on, hum something.');
+  }
+  function unplug() {
+    const k = S.take; S.take = null; if (!k) return null; k.stream.getTracks().forEach((t) => t.stop()); k.src.disconnect(); k.node.disconnect();
+    const out = new Float32Array(k.chunks.reduce((a, c) => a + c.length, 0)); let i = 0; k.chunks.forEach((c) => { out.set(c, i); i += c.length; }); return out;
+  }
+  async function finish() { const x = unplug(); if (!x || x.length < ctx.sampleRate * 0.4) { go('idle'); return say('That was too short to catch. Try again.'); } await weave(x, ctx.sampleRate); }
+
+  async function openFile(f) {
+    if (!f) return; halt(); const c = audio(); S.live = []; S.t = 0; go('work'); let b; try { b = await c.decodeAudioData(await f.arrayBuffer()); } catch (e) { go('idle'); return say(`I couldn’t open ${f.name}. Try a WAV, MP3 or M4A file.`); }
+    const n = Math.min(b.length, b.sampleRate * LIMIT), x = new Float32Array(n); for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
+    await weave(x, b.sampleRate, b.duration > LIMIT ? `Used the first ${LIMIT} seconds.` : '');
+  }
+  async function sample() {
+    halt(); audio(); S.live = []; S.t = 0; go('work');
+    await weave(makeHum([[55, 0, 0.5], [57, 0.5, 0.25], [60, 0.8, 0.75], [64, 1.6, 0.5], [62, 2.1, 0.3], [60, 2.4, 0.5], [57, 3, 0.8], [57, 4, 0.36], [60, 4.4, 0.36], [62, 4.8, 0.7], [60, 5.5, 0.3], [57, 5.8, 0.4], [55, 6.25, 1.3]], 44100, { cents: 24, vibrato: 0.26, slide: 0.08 }), 44100, 'This is a sample hum.');
+  }
+
+  /* ---------- from sound to cloth ---------- */
+  async function weave(x, rate, note = '') {
+    go('work'); const p = await Ear.pitch(x, rate, () => new Promise((r) => setTimeout(r))), got = Ear.notes(p);
+    if (!got.notes.length) { go('idle'); return say('I couldn’t find a tune in that. Hum on “mmm” or “da”, one note at a time.'); }
+    const t0 = Math.max(0, got.notes[0].t - 0.12), end = got.notes[got.notes.length - 1], c = audio(); let top = 0.001, peak = 0.01; for (const l of p.loud) top = Math.max(top, l); for (const v of x) peak = Math.max(peak, Math.abs(v));
+    S.notes = got.notes.map((n) => ({ ...n, t: n.t - t0 })); S.dur = end.t + end.d - t0 + 0.3; S.humAt = t0; S.raw = []; for (let f = 0; f < p.frames; f++) { const t = f / Ear.FPS + 0.025 - t0; if (t >= 0 && t <= S.dur) S.raw.push({ t, m: p.midi[f] ? p.midi[f] - got.tuning : 0, l: p.loud[f] / top }); }
+    S.hum = c.createBuffer(1, x.length, rate); S.hum.copyToChannel(x.map((v) => v * 0.8 / peak), 0);
+    S.found = Ear.key(S.notes); S.key = null; S.oct = 0; S.undo = []; S.at = 0; S.hear = 'band'; S.buf = null; register(); keyMenu(); sync(); S.weave = calm ? 1 : 0; go('done');
+    const cents = Math.round(got.tuning * 100); say(note || (Math.abs(cents) > 12 ? `You hummed ${Math.abs(cents)} cents ${cents > 0 ? 'sharp' : 'flat'}. Retuned.` : `${S.notes.length} notes found.`));
+    await Promise.all([rework(true), new Promise((r) => setTimeout(r, calm ? 0 : 1250))]); if (S.state === 'done' && !S.play) start(0);
+  }
+  function register() { const a = S.notes.map((n) => n.midi).sort((a, b) => a - b); S.auto = a.length ? Math.round((S.inst.centre - a[a.length >> 1]) / 12) : 0; }   // each instrument plays in the octave where it sounds its best
+
+  /* ---------- controls ---------- */
+  const band = $('#band');
+  Band.LIST.forEach((inst, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cloth'; b.setAttribute('role', 'radio'); b.title = inst.name; b.innerHTML = `<span>${inst.name}</span>`; b.style.backgroundImage = `url(${tile(inst.id).toDataURL()})`; b.addEventListener('click', () => choose(i)); band.append(b); });
+  band.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = (Band.LIST.indexOf(S.inst) + d + 6) % 6; choose(n); band.children[n].focus(); });
+  function choose(i, quiet) {
+    S.inst = Band.LIST[i]; [...band.children].forEach((b, k) => { b.setAttribute('aria-checked', String(k === i)); b.tabIndex = k === i ? 0 : -1; }); setDye(S.inst.id); $('#tag').textContent = `Hum a tune. Hear it on ${S.inst.says}.`; $('#inst').textContent = S.inst.name; $('#pad-inst').style.backgroundImage = band.children[i].style.backgroundImage; register(); sync(); if (quiet) return;
+    if (S.state === 'done') rework(true); else if (S.state === 'idle') { const c = S.inst.centre; [0, 4, 7].forEach((d, k) => setTimeout(() => { if (S.state !== 'idle') return; plink(c + d, 0.7, 0.5); pluck(clamp(c + d, 48, 72), 12, Math.random()); }, k * 110)); }
+  }
+  /* what this is, in four taps; the strings answer each one, silently */
+  $$('[data-step]').forEach((b, k) => b.addEventListener('click', () => {
+    $$('[data-step]').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); $$('[data-about]').forEach((p) => p.classList.toggle('on', p.dataset.about === b.dataset.step));
+    for (let m = Math.ceil(S.lo), i = 0; m <= S.hi; m++, i++) setTimeout(() => S.state === 'idle' && pluck(m, 9, (k + 0.5) / 4), i * 16);
+  }));
+  function keyMenu() {
+    const f = S.found, o = (r, m) => `<option value="${r},${m}">${NAMES[r]} ${m}</option>`, all = (m) => NAMES.map((_, r) => o(r, m)).join('');
+    $('#key').innerHTML = `<option value="">As hummed</option><optgroup label="Sounds like">${o(f.root, f.mode)}</optgroup><optgroup label="Major">${all('major')}</optgroup><optgroup label="Minor">${all('minor')}</optgroup>`; $('#key').value = '';
+  }
+  function sync() { $('[data-hear=band]').textContent = S.inst.name; $$('[data-hear]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hear === S.hear))); $('#oct').innerHTML = `<span class="w">Octave </span>${S.oct > 0 ? '+' : ''}${S.oct}`; $('#undo').disabled = !S.undo.length; }
+  $('#spool').addEventListener('click', () => { if (S.state === 'idle') record(); else if (S.state === 'rec') finish(); else if (S.state === 'done') S.play ? halt() : start(S.at); });
+  $('#cancel').addEventListener('click', () => { unplug(); say(''); go('idle'); }); $('#again').addEventListener('click', () => { halt(); ++job; say(''); S.notes = []; S.at = S.auto = S.oct = 0; S.hear = 'band'; go('idle'); });
+  $('#sample').addEventListener('click', sample); $('#create').addEventListener('click', finish);
+  for (const id of ['#file-btn', '#pad-up']) $(id).addEventListener('click', () => $('#file').click()); for (const id of ['#rec', '#pad-rec']) $(id).addEventListener('click', record); for (const id of ['#inst', '#pad-inst']) $(id).addEventListener('click', () => choose((Band.LIST.indexOf(S.inst) + 1) % Band.LIST.length));
+  pads.forEach((p, i) => { p.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { wide = i; fitWord(); } }); p.addEventListener('pointerleave', () => { if (wide === i) { wide = -1; fitWord(); } }); });
+  $('#mic').addEventListener('change', (e) => { S.mic = e.target.value; unplug(); record(); }); $('#file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  $$('[data-hear]').forEach((b) => b.addEventListener('click', () => { S.hear = b.dataset.hear; select(-1); sync(); if (S.play) { const t = ctx.currentTime; S.play.g1.gain.setTargetAtTime(S.hear === 'band' ? 1 : 0, t, 0.03); S.play.g2.gain.setTargetAtTime(S.hear === 'hum' ? 1 : 0, t, 0.03); } else start(S.at); }));
+  $('#tension').addEventListener('input', (e) => { S.loose = 1 - e.target.value / 100; if (S.state === 'done') rework(); });
+  $('#key').addEventListener('change', (e) => { const [r, m] = e.target.value.split(','); S.key = m ? { root: +r, mode: m } : null; S.notes.forEach((n) => pluck(sounding(n), 8)); select(-1); rework(true); });
+  $$('[data-oct]').forEach((b) => b.addEventListener('click', () => { const was = S.oct; S.oct = clamp(S.oct + +b.dataset.oct, -2, 2); const a = S.notes.map(sounding); if (Math.min(...a) < 24 || Math.max(...a) > 103) S.oct = was; select(-1); sync(); if (S.oct !== was) rework(true); }));
+
+  const menu = $('#menu'), openMenu = (o) => { menu.hidden = !o; $('#save').setAttribute('aria-expanded', String(o)); }; $('#save').addEventListener('click', () => openMenu(menu.hidden)); document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.save')) openMenu(false); });
+  $$('[data-save]').forEach((b) => b.addEventListener('click', async () => {
+    openMenu(false); const kind = b.dataset.save, file = `tuneweaver-${S.inst.id}.${kind}`, blob = kind === 'mid' ? Band.midi(played(), S.inst) : kind === 'png' ? await picture() : Band.wav(await Band.render(S.inst, played(), S.dur, S.loose));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say(`Saved ${file}`);
+  }));
+  function picture() {                                     // the cloth on its own, big enough to print
+    const w = 2000, h = 1250, c = document.createElement('canvas'), x = c.getContext('2d'), a = S.notes.map(sounding); c.width = w; c.height = h; const v = { x0: 110, x1: w - 110, y0: 110, y1: h - 190, lo: Math.min(...a) - 2, hi: Math.max(...a) + 2, dur: S.dur };
+    x.fillStyle = css(dye.ground); x.fillRect(0, 0, w, h); for (let m = v.lo; m <= v.hi; m++) wire(x, m, v, 0, w); ties(x, v, { loose: S.loose }); S.notes.forEach((n) => ribbon(x, n, v, { loose: S.loose, big: 1.9 }));
+    x.fillStyle = css(dye.text); x.font = '800 46px Anybody, system-ui'; x.fillText('TuneWeaver', 110, h - 80); x.textAlign = 'right'; x.font = '500 34px Anybody, system-ui'; x.fillText(`A hum, woven for ${S.inst.name.toLowerCase()}`, w - 110, h - 80); return new Promise((ok) => c.toBlob(ok, 'image/png'));
+  }
+
+  /* ---------- hands on the loom: strum, move notes, stretch them, add and snip ---------- */
+  const copy = () => S.notes.map((n) => ({ ...n })), remember = (was = copy()) => { S.undo.push(was); if (S.undo.length > 60) S.undo.shift(); sync(); }, midiAt = (y) => Math.round(S.lo + (V.y1 - y) / gap());
+  function undo() { if (!S.undo.length || S.state !== 'done') return; S.notes = S.undo.pop(); select(-1); sync(); rework(true); } $('#undo').addEventListener('click', undo);
+  function hit(x, y, slack = 0) {
+    if (S.state !== 'done' || S.hear === 'hum') return null; const g = Math.max(gap() * 0.6, 12) + slack; let best = null;
+    S.notes.forEach((n, i) => { const a = xOf(n.t), b = Math.max(a + 6, xOf(n.t + n.d)); if (x < a - 8 || x > b + 8) return; const dy = Math.abs(y - yOf(sounding(n) + bendAt(n, (x - a) / (b - a)) * S.loose)); if (dy < g && (!best || dy < best.dy)) best = { i, dy, edge: b - a > 30 && x > b - 12 ? 'end' : b - a > 44 && x < a + 8 ? 'start' : '' }; }); return best;
+  }
+  function select(i) { S.sel = i; $('#chip').hidden = !S.notes[i]; moveChip(); }
+  function moveChip() { const n = S.notes[S.sel], c = $('#chip'); if (!n) return; $('#chip-name').textContent = nameOf(sounding(n)); const w = c.offsetWidth, y = yOf(sounding(n)), x = clamp((xOf(n.t) + xOf(n.t + n.d)) / 2 - w / 2, 8, W - w - 8); c.style.transform = `translate(${x}px,${y - 76 > V.y0 - 20 ? y - 76 : y + 34}px)`; }
+  const order = () => { const n = S.notes[S.sel]; S.notes.sort((a, b) => a.t - b.t); S.sel = S.notes.indexOf(n); S.dur = Math.max(S.dur, ...S.notes.map((o) => o.t + o.d + 0.3)); };
+  let ptr = null, brush = null;
+  loom.addEventListener('pointerdown', (e) => {
+    if (e.button || ptr) return; audio(); try { loom.setPointerCapture(e.pointerId); } catch (x) { /* fine without */ } const x = e.clientX, y = e.clientY, h = hit(x, y, e.pointerType === 'touch' ? 8 : 0); ptr = { id: e.pointerId, x, y, moved: false, h }; brush = y;
+    if (h) { const n = S.notes[h.i]; select(h.i); S.drag = true; ptr.was = copy(); ptr.n = { ...n }; if (!S.play) plink(sounding(n), n.v); pluck(sounding(n), 12); }
+    else { select(-1); if (S.state !== 'rec' && y > V.y0 - 10 && y < V.y1 + 10) { const m = midiAt(y); pluck(m, 15, across(x)); } }
+  });
+  loom.addEventListener('pointermove', (e) => {
+    const x = e.clientX, y = e.clientY, mine = ptr && e.pointerId === ptr.id; if (ptr && !mine) return;
+    if (S.state === 'idle' && e.pointerType === 'mouse') { const i = y > V.y0 && y < V.y1 ? letters.findIndex((l) => { const r = l.getBoundingClientRect(); return x >= r.left && x <= r.right; }) : -1; if (i !== wide && roomy) { wide = i; fitWord(); } }       // the letter under the cursor stretches
+    if (mine && ptr.h) {
+      const dx = x - ptr.x, dy = y - ptr.y, n = S.notes[S.sel], o = ptr.n; if (!n || (!ptr.moved && Math.hypot(dx, dy) < 5)) return; if (!ptr.moved) { ptr.moved = true; remember(ptr.was); } const dt = dx / (V.x1 - V.x0) * span();
+      if (ptr.h.edge === 'end') n.d = clamp(o.d + dt, 0.08, 8); else if (ptr.h.edge === 'start') { n.t = clamp(o.t + dt, 0, o.t + o.d - 0.08); n.d = o.d + o.t - n.t; }
+      else { const before = sounding(n); n.midi = clamp(o.midi - Math.round(dy / gap()), 24 - shift(), 103 - shift()); n.t = Math.abs(dx) > 10 ? Math.max(0, o.t + dt) : o.t; if (sounding(n) !== before) { if (!S.play) plink(sounding(n), n.v, 0.3); pluck(sounding(n), 13); } } order(); moveChip(); return;
+    }
+    const from = brush ?? y; if (Math.abs(y - from) < 260) for (let m = Math.ceil(S.lo); m <= S.hi; m++) if ((yOf(m) - from) * (yOf(m) - y) < 0) { pluck(m, mine ? 15 : 7, across(x)); } brush = y;        // brush the strings to set them swinging, silently
+    const h = e.pointerType === 'mouse' && !ptr ? hit(x, y) : null; loom.classList.toggle('grab', !!h && !h.edge); loom.classList.toggle('size', !!h && !!h.edge);
+  });
+  const lift = (e) => {
+    if (!ptr || e.pointerId !== ptr.id) return; const p = ptr; ptr = null; S.drag = false; brush = null;
+    if (p.moved) { rework(true); setTimeout(moveChip, 400); setTimeout(moveChip, 900); } else if (!p.h && S.state === 'done' && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5 && p.y > V.y0 && p.y < V.y1) { S.at = clamp(tOf(p.x), 0, S.dur - 0.06); if (S.play) start(S.at); }          // touch the open loom to move the shuttle
+  };
+  loom.addEventListener('pointerup', lift); loom.addEventListener('pointercancel', lift); loom.addEventListener('pointerleave', () => { brush = null; if (wide >= 0) { wide = -1; fitWord(); } });
+  loom.addEventListener('dblclick', (e) => { if (S.state !== 'done' || S.hear === 'hum' || hit(e.clientX, e.clientY)) return; remember(); S.notes.push({ midi: midiAt(e.clientY) - shift(), t: Math.max(0, tOf(e.clientX) - 0.15), d: 0.35, v: 0.75, dev: new Float32Array(8), env: new Float32Array(8).fill(1) }); S.sel = S.notes.length - 1; order(); select(S.sel); rework(true); });
+  function snip() { if (S.sel < 0) return; if (S.notes.length < 2) return say('A tune needs at least one note.'); remember(); S.notes.splice(S.sel, 1); select(-1); rework(true); loom.focus({ preventScroll: true }); } $('#snip').addEventListener('click', snip);
+  loom.addEventListener('keydown', (e) => {
+    if (S.state !== 'done') return; const n = S.notes[S.sel], side = { ArrowRight: 1, ArrowLeft: -1 }[e.key], rise = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!side && !rise && !['Delete', 'Backspace'].includes(e.key)) return; e.preventDefault(); if (!side && !n) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') return snip(); if (side) select(clamp(S.sel + side, 0, S.notes.length - 1)); else { remember(); n.midi = clamp(n.midi + rise, 24 - shift(), 103 - shift()); moveChip(); rework(); } const o = S.notes[S.sel]; if (!S.play) plink(sounding(o), o.v); pluck(sounding(o), 12); say(nameOf(sounding(o)));
+  });
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); } else if (e.key === 'Escape') { openMenu(false); select(-1); if (S.state === 'rec') $('#cancel').click(); } else if (e.code === 'Space' && !e.target.closest('button, select, input')) { e.preventDefault(); if (!e.repeat) $('#spool').click(); }
+  });
+
+  const files = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && S.state !== 'rec' && S.state !== 'work', drop = $('#drop');
+  addEventListener('dragover', (e) => { e.preventDefault(); if (files(e)) drop.hidden = false; }); drop.addEventListener('dragleave', () => { drop.hidden = true; }); addEventListener('drop', (e) => { e.preventDefault(); drop.hidden = true; if (files(e)) openFile(e.dataTransfer.files[0]); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.state === 'rec') finish(); halt(); } });
+
+  choose(0, true); dyeing = 1; paintDye(); size(); go('idle'); addEventListener('resize', size); new ResizeObserver(() => { place(); fitWord(); moveChip(); }).observe($('#dock'));
+  if (document.fonts) document.fonts.load('900 100px Anybody').then(() => { for (const k in widths) delete widths[k]; size(); }).catch(() => {});
+  requestAnimationFrame(frame); window.TuneWeaver = S;
+})();
+
   </script>
 </body>
 </html>
